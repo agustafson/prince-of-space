@@ -37,6 +37,41 @@ class CommentBoundaryPreservationTest {
     private static final List<String> INPUTS = List.of(
             """
             class T {
+                void f() {
+                    f
+                        /* selector */
+                        ();
+                }
+            }
+            """,
+            """
+            class T {
+                @Deprecated
+                // same
+                void f(
+                    // same
+                ) {}
+            }
+            """,
+            """
+            @interface Opt { String value(); }
+            class T {
+                void f(@Opt(value = "a" // annotation value
+                    ) String value) {}
+            }
+            """,
+            """
+            class T {
+                boolean ready() { return true; }
+                void f() {
+                    if (ready() /* condition */) {
+                        f();
+                    }
+                }
+            }
+            """,
+            """
+            class T {
                 static final Object FIRST =
                     new Object(); // repeated
                 static final long SECOND =

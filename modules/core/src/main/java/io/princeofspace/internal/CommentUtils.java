@@ -6,6 +6,7 @@ import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.DataKey;
 import com.github.javaparser.ast.Node;
 import com.github.javaparser.ast.NodeList;
+import com.github.javaparser.ast.body.CallableDeclaration;
 import com.github.javaparser.ast.body.ClassOrInterfaceDeclaration;
 import com.github.javaparser.ast.body.EnumConstantDeclaration;
 import com.github.javaparser.ast.body.FieldDeclaration;
@@ -21,7 +22,9 @@ import com.github.javaparser.ast.expr.EnclosedExpr;
 import com.github.javaparser.ast.expr.Expression;
 import com.github.javaparser.ast.expr.LambdaExpr;
 import com.github.javaparser.ast.expr.MethodCallExpr;
+import com.github.javaparser.ast.expr.NormalAnnotationExpr;
 import com.github.javaparser.ast.expr.ObjectCreationExpr;
+import com.github.javaparser.ast.expr.SingleMemberAnnotationExpr;
 import com.github.javaparser.ast.expr.SwitchExpr;
 import com.github.javaparser.ast.nodeTypes.NodeWithAnnotations;
 import com.github.javaparser.ast.nodeTypes.NodeWithArguments;
@@ -66,6 +69,7 @@ final class CommentUtils {
     private static final DataKey<List<Comment>> SELECTOR_PREFIX = new DataKey<>() {};
     private static final DataKey<List<Comment>> SELECTOR_SUFFIX = new DataKey<>() {};
     private static final DataKey<List<Comment>> OPERATOR_SUFFIX = new DataKey<>() {};
+    private static final DataKey<List<Comment>> BEFORE_CLOSING_PAREN = new DataKey<>() {};
     private static final DataKey<ConditionalComments> CONDITIONAL_COMMENTS = new DataKey<>() {};
 
     static final class ConditionalComments {
@@ -552,8 +556,12 @@ final class CommentUtils {
         });
         nextCodeToken(range.getEnd()).filter(right -> right.getText().equals("("))
                 .ifPresent(right -> {
+            // Leave same-line block comments to the inline printer and its width accounting.
+            int nameLine = range.getEnd().getRange().orElseThrow().end.line;
             List<Comment> comments = takeTokenGap(root, range.getEnd(), right,
-                    token -> token.getText().startsWith("//"));
+                    token -> token.getCategory().isComment() && (token.getText().startsWith("//")
+                            || token.getRange().orElseThrow().begin.line != nameLine
+                            || token.getRange().orElseThrow().end.line != nameLine));
             if (!comments.isEmpty()) {
                 call.getName().setData(SELECTOR_SUFFIX, comments);
             }
@@ -649,11 +657,13 @@ final class CommentUtils {
             }
         }
         for (IfStmt statement : root.findAll(IfStmt.class)) {
-            if (statement.getCondition().getTokenRange().isEmpty()) {
+            var conditionTokens = statement.getCondition().getTokenRange();
+            if (conditionTokens.isEmpty()) {
                 continue;
             }
-            JavaToken closer = nextCodeToken(statement.getCondition().getTokenRange().orElseThrow().getEnd())
-                    .orElseThrow();
+            JavaToken conditionEnd = conditionTokens.orElseThrow().getEnd();
+            captureBeforeClosingParen(root, statement, conditionEnd, token -> token.getCategory().isComment());
+            JavaToken closer = nextCodeToken(conditionEnd).orElseThrow();
             List<Comment> comments = takeTokenGap(root, closer, nextCodeToken(closer).orElseThrow());
             if (!comments.isEmpty()) {
                 statement.setData(OPERATOR_SUFFIX, comments);
@@ -729,9 +739,47 @@ final class CommentUtils {
         }).orElse(false);
     }
 
-    /** Keeps annotation suffix comments between annotations in the containing declaration. */
+    /** Keeps comments between empty formal parameter delimiters away from the type and name. */
+    static void normaliseEmptyFormalParameterComments(Node root) {
+        for (var declaration : root.findAll(CallableDeclaration.class)) {
+            if (!declaration.getParameters().isEmpty() || declaration.getReceiverParameter().isPresent()
+                    || declaration.getName().getTokenRange().isEmpty()) {
+                continue;
+            }
+            nextCodeToken(declaration.getName().getTokenRange().orElseThrow().getEnd())
+                    .filter(token -> token.getText().equals("("))
+                    .ifPresent(open -> captureBeforeClosingParen(root, declaration, open,
+                            token -> token.getCategory().isComment()));
+        }
+    }
+
+    static boolean hasBeforeClosingParenComments(Node owner) {
+        return owner.containsData(BEFORE_CLOSING_PAREN);
+    }
+
+    static List<Comment> takeBeforeClosingParenComments(Node owner) {
+        return takeCapturedComments(owner, BEFORE_CLOSING_PAREN);
+    }
+
+    private static void captureBeforeClosingParen(Node root, Node owner, JavaToken left,
+            Predicate<JavaToken> capture) {
+        nextCodeToken(left).filter(right -> right.getText().equals(")")).ifPresent(right -> {
+            List<Comment> comments = takeTokenGap(root, left, right, capture);
+            if (!comments.isEmpty()) {
+                owner.setData(BEFORE_CLOSING_PAREN, comments);
+                InlineBlockComments.addRetainedWidths(owner, left.getRange().orElseThrow().end, comments);
+            }
+        });
+    }
+
+    /** Preserves comments before the annotation closer and between neighboring annotations. */
     static void normaliseAnnotationCommentOwners(Node root) {
         for (AnnotationExpr annotation : root.findAll(AnnotationExpr.class)) {
+            if (annotation instanceof NormalAnnotationExpr normal && !normal.getPairs().isEmpty()) {
+                captureAnnotationEnding(root, annotation, normal.getPairs().get(normal.getPairs().size() - 1));
+            } else if (annotation instanceof SingleMemberAnnotationExpr single) {
+                captureAnnotationEnding(root, annotation, single.getMemberValue());
+            }
             Node parent = annotation.getParentNode().orElse(null);
             if (!(parent instanceof NodeWithAnnotations<?>) || annotation.getEnd().isEmpty()) {
                 continue;
@@ -742,6 +790,12 @@ final class CommentUtils {
                 }
             });
         }
+    }
+
+    private static void captureAnnotationEnding(Node root, AnnotationExpr annotation, Node value) {
+        // A line comment can be mirrored to the name and value pair. Capture its entire gap.
+        value.getTokenRange().ifPresent(range -> captureBeforeClosingParen(root, annotation, range.getEnd(),
+                token -> token.getText().startsWith("//")));
     }
 
     static List<Comment> takeAnnotationSuffixComments(AnnotationExpr annotation) {

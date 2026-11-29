@@ -246,6 +246,10 @@ record LayoutContext(FormatterConfig fmt, SourcePrinter printer, PrincePrettyPri
         visitor.doPrintInlineComment(comment);
     }
 
+    void printBeforeClosingParenComments(Node declaration) {
+        visitor.printBeforeClosingParenComments(declaration);
+    }
+
     boolean printOperatorComments(List<Comment> comments, Position leftEnd) {
         return visitor.printOperatorComments(comments, leftEnd);
     }
