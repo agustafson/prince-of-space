@@ -105,7 +105,7 @@ final class DeclarationFormatter {
      * receiver, wrapped parameter list when needed, optional newline before the closer, then {@code )}.
      */
     private void printFormalParametersAndClosingParen(
-            Optional<ReceiverParameter> receiverParameter, NodeList<Parameter> parameters, Void arg) {
+            Node declaration, Optional<ReceiverParameter> receiverParameter, NodeList<Parameter> parameters, Void arg) {
         receiverParameter.ifPresent(
                 rp -> {
                     ctx.accept(rp, arg);
@@ -120,6 +120,7 @@ final class DeclarationFormatter {
         if (fmt.closingParenOnNewLine() && paramsWrapped) {
             ctx.println();
         }
+        ctx.printBeforeClosingParenComments(declaration);
         ctx.print(")");
     }
 
@@ -135,7 +136,7 @@ final class DeclarationFormatter {
         }
         ctx.accept(n.getName(), arg);
         ctx.print("(");
-        printFormalParametersAndClosingParen(n.getReceiverParameter(), n.getParameters(), arg);
+        printFormalParametersAndClosingParen(n, n.getReceiverParameter(), n.getParameters(), arg);
         typeClauseFormatter.printThrowsClause(n.getThrownExceptions(), arg);
         ctx.print(" ");
         ctx.accept(n.getBody(), arg);
@@ -178,7 +179,7 @@ final class DeclarationFormatter {
         ctx.print(" ");
         ctx.accept(n.getName(), arg);
         ctx.print("(");
-        printFormalParametersAndClosingParen(n.getReceiverParameter(), n.getParameters(), arg);
+        printFormalParametersAndClosingParen(n, n.getReceiverParameter(), n.getParameters(), arg);
         typeClauseFormatter.printThrowsClause(n.getThrownExceptions(), arg);
         if (!n.getBody().isPresent()) {
             ctx.print(";");
@@ -210,7 +211,7 @@ final class DeclarationFormatter {
         ctx.accept(n.getName(), arg);
         argumentListFormatter.printTypeParameters(n.getTypeParameters(), arg);
         ctx.print("(");
-        printFormalParametersAndClosingParen(Optional.empty(), n.getParameters(), arg);
+        printFormalParametersAndClosingParen(n, Optional.empty(), n.getParameters(), arg);
         boolean typeClauseWrapped = false;
         if (!n.getImplementedTypes().isEmpty()) {
             typeClauseWrapped = typeClauseFormatter.printImplementsClause(n.getImplementedTypes(), arg);

@@ -37,6 +37,57 @@ class CommentBoundaryPreservationTest {
     private static final List<String> INPUTS = List.of(
             """
             class T {
+                void f() {
+                    f
+                        /* selector */
+                        ();
+                }
+            }
+            """,
+            """
+            class T {
+                @Deprecated
+                // same
+                void f(
+                    // same
+                ) {}
+            }
+            """,
+            """
+            @interface Opt { String value(); }
+            class T {
+                void f(@Opt(value = "a" // annotation value
+                    ) String value) {}
+            }
+            """,
+            """
+            @interface Opt { String value(); }
+            class T {
+                void f(@Opt(value = "a"
+                    /* annotation marker */
+                ) String value) {}
+            }
+            """,
+            """
+            @interface Opt { String value(); }
+            class T {
+                void f(@Opt("a"
+                    /* annotation marker */
+                ) String value) {}
+            }
+            """,
+            """
+            class T {
+                boolean ready() { return true; }
+                void f() {
+                    if (ready() /* condition */) {
+                        f();
+                    }
+                }
+            }
+            """,
+            """
+            class T {
                 static final Object FIRST =
                     new Object(); // repeated
                 static final long SECOND =
@@ -566,6 +617,48 @@ class CommentBoundaryPreservationTest {
                 }
             }
         }
+    }
+
+    @Test
+    void inlineBlockCommentHugsEmptyParameterOpener() {
+        String input = """
+                class T {
+                  void f(/* none */) {}
+                }
+                """;
+        FormatterConfig config = FormatterConfig.builder().indentSize(2)
+                .javaLanguageLevel(JavaLanguageLevel.of(25)).build();
+        assertThat(new Formatter(config, true).format(input)).isEqualTo(input);
+        assertThat(new Formatter(config).format(input)).isEqualTo(input);
+    }
+
+    @Test
+    void commentBeforeIfCloserCountsTowardsConditionWidth() {
+        String input = """
+                class T {
+                    void f() {
+                        if (sideOne() || sideTwo() /* long long long long long long long */) f();
+                    }
+                }
+                """;
+        String expected = """
+                class T {
+                  void f() {
+                    if (sideOne()
+                        || sideTwo() /* long long long long long long long */) {
+                      f();
+                    }
+                  }
+                }
+                """;
+        FormatterConfig config = FormatterConfig.builder()
+                .indentSize(2)
+                .lineLength(65)
+                .wrapStyle(WrapStyle.BALANCED)
+                .javaLanguageLevel(JavaLanguageLevel.of(25))
+                .build();
+        assertThat(new Formatter(config, true).format(input)).isEqualTo(expected);
+        assertThat(new Formatter(config).format(input)).isEqualTo(expected);
     }
 
     @Test
