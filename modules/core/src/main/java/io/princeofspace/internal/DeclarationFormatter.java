@@ -105,7 +105,7 @@ final class DeclarationFormatter {
      * receiver, wrapped parameter list when needed, optional newline before the closer, then {@code )}.
      */
     private void printFormalParametersAndClosingParen(
-            Optional<ReceiverParameter> receiverParameter, NodeList<Parameter> parameters, Void arg) {
+            Node declaration, Optional<ReceiverParameter> receiverParameter, NodeList<Parameter> parameters, Void arg) {
         receiverParameter.ifPresent(
                 rp -> {
                     ctx.accept(rp, arg);
@@ -120,6 +120,7 @@ final class DeclarationFormatter {
         if (fmt.closingParenOnNewLine() && paramsWrapped) {
             ctx.println();
         }
+        ctx.printBeforeClosingParenComments(declaration);
         ctx.print(")");
     }
 
@@ -135,7 +136,7 @@ final class DeclarationFormatter {
         }
         ctx.accept(n.getName(), arg);
         ctx.print("(");
-        printFormalParametersAndClosingParen(n.getReceiverParameter(), n.getParameters(), arg);
+        printFormalParametersAndClosingParen(n, n.getReceiverParameter(), n.getParameters(), arg);
         typeClauseFormatter.printThrowsClause(n.getThrownExceptions(), arg);
         ctx.print(" ");
         ctx.accept(n.getBody(), arg);
@@ -158,8 +159,7 @@ final class DeclarationFormatter {
             if (inline) {
                 inlineReturnAnnotations.add(annotation);
             } else {
-                ctx.accept(annotation, arg);
-                ctx.println();
+                ctx.printMemberAnnotations(List.of(annotation), arg);
             }
         }
         ctx.printModifiers(n.getModifiers());
@@ -169,13 +169,17 @@ final class DeclarationFormatter {
         }
         for (AnnotationExpr annotation : inlineReturnAnnotations) {
             ctx.accept(annotation, arg);
-            ctx.print(" ");
+            if (ctx.column() == 0) {
+                ctx.printCont();
+            } else {
+                ctx.print(" ");
+            }
         }
         ctx.accept(n.getType(), arg);
         ctx.print(" ");
         ctx.accept(n.getName(), arg);
         ctx.print("(");
-        printFormalParametersAndClosingParen(n.getReceiverParameter(), n.getParameters(), arg);
+        printFormalParametersAndClosingParen(n, n.getReceiverParameter(), n.getParameters(), arg);
         typeClauseFormatter.printThrowsClause(n.getThrownExceptions(), arg);
         if (!n.getBody().isPresent()) {
             ctx.print(";");
@@ -207,7 +211,7 @@ final class DeclarationFormatter {
         ctx.accept(n.getName(), arg);
         argumentListFormatter.printTypeParameters(n.getTypeParameters(), arg);
         ctx.print("(");
-        printFormalParametersAndClosingParen(Optional.empty(), n.getParameters(), arg);
+        printFormalParametersAndClosingParen(n, Optional.empty(), n.getParameters(), arg);
         boolean typeClauseWrapped = false;
         if (!n.getImplementedTypes().isEmpty()) {
             typeClauseWrapped = typeClauseFormatter.printImplementsClause(n.getImplementedTypes(), arg);
@@ -337,10 +341,17 @@ final class DeclarationFormatter {
         if (hasEntries) {
             printEnumConstants(n, arg);
         }
-        if (hasMembers) {
+        List<Comment> suffix = hasEntries
+                ? CommentUtils.takeCapturedSemicolonSuffix(n.getEntries().get(n.getEntries().size() - 1)) : List.of();
+        if (hasMembers || !suffix.isEmpty()) {
             ctx.print(";");
+            for (Comment comment : suffix) {
+                ctx.printInlineComment(comment);
+            }
             ctx.println();
-            ctx.printMembers(n.getMembers(), arg);
+            if (hasMembers) {
+                ctx.printMembers(n.getMembers(), arg);
+            }
         } else if (hasEntries) {
             ctx.println();
         }
