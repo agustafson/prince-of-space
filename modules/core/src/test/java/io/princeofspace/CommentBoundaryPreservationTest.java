@@ -620,6 +620,19 @@ class CommentBoundaryPreservationTest {
     }
 
     @Test
+    void inlineBlockCommentHugsEmptyParameterOpener() {
+        String input = """
+                class T {
+                  void f(/* none */) {}
+                }
+                """;
+        FormatterConfig config = FormatterConfig.builder().indentSize(2)
+                .javaLanguageLevel(JavaLanguageLevel.of(25)).build();
+        assertThat(new Formatter(config, true).format(input)).isEqualTo(input);
+        assertThat(new Formatter(config).format(input)).isEqualTo(input);
+    }
+
+    @Test
     void commentBeforeIfCloserCountsTowardsConditionWidth() {
         String input = """
                 class T {

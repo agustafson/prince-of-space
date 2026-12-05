@@ -303,21 +303,25 @@ final class PrincePrettyPrinterVisitor extends DefaultPrettyPrinterVisitor {
         if (comments.isEmpty()) {
             return false;
         }
-        var leftEnd = CommentUtils.previousCodeToken(comments.get(0).getTokenRange().orElseThrow().getBegin())
-                .orElseThrow().getRange().orElseThrow().end;
-        return printOperatorComments(comments, leftEnd, false);
+        Comment first = comments.get(0);
+        JavaToken left = CommentUtils.previousCodeToken(first.getTokenRange().orElseThrow().getBegin())
+                .orElseThrow();
+        String separator = left.getText().equals("(") && first instanceof BlockComment ? "" : " ";
+        return printOperatorComments(comments, left.getRange().orElseThrow().end, false, separator);
     }
 
     /** Prints a source gap after its left token, retaining line-comment attachment. */
     boolean printOperatorComments(List<Comment> comments, Position leftEnd) {
-        return printOperatorComments(comments, leftEnd, true);
+        return printOperatorComments(comments, leftEnd, true, " ");
     }
 
-    private boolean printOperatorComments(List<Comment> comments, Position leftEnd, boolean continueExpression) {
+    private boolean printOperatorComments(
+            List<Comment> comments, Position leftEnd, boolean continueExpression, String firstSeparator) {
         if (comments.isEmpty() || getOption(ConfigOption.PRINT_COMMENTS).isEmpty()) {
             return false;
         }
         boolean endedLine = false;
+        String separator = firstSeparator;
         for (Comment comment : comments) {
             boolean ownLine = comment.getBegin().orElseThrow().line > leftEnd.line;
             if (ownLine || endedLine) {
@@ -327,7 +331,7 @@ final class PrincePrettyPrinterVisitor extends DefaultPrettyPrinterVisitor {
                 ctx.printCont();
                 printer.print(comment.getHeader());
             } else {
-                printer.print(" " + comment.getHeader());
+                printer.print(separator + comment.getHeader());
             }
             printer.print(comment instanceof LineComment
                     ? comment.getContent().stripTrailing() : comment.getContent());
@@ -337,6 +341,7 @@ final class PrincePrettyPrinterVisitor extends DefaultPrettyPrinterVisitor {
                 printer.println();
             }
             leftEnd = comment.getEnd().orElseThrow();
+            separator = " ";
         }
         if (endedLine && continueExpression) {
             ctx.printCont();
@@ -799,7 +804,7 @@ final class PrincePrettyPrinterVisitor extends DefaultPrettyPrinterVisitor {
         printer.print(")");
         Position closer = CommentUtils.nextCodeToken(n.getCondition().getTokenRange().orElseThrow().getEnd())
                 .flatMap(JavaToken::getRange).map(range -> range.end).orElseThrow();
-        if (!printOperatorComments(suffix, closer, false)) {
+        if (!printOperatorComments(suffix, closer, false, " ")) {
             printer.print(" ");
         }
         n.getThenStmt().accept(this, arg);
