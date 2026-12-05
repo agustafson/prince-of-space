@@ -61,6 +61,22 @@ class CommentBoundaryPreservationTest {
             }
             """,
             """
+            @interface Opt { String value(); }
+            class T {
+                void f(@Opt(value = "a"
+                    /* annotation marker */
+                ) String value) {}
+            }
+            """,
+            """
+            @interface Opt { String value(); }
+            class T {
+                void f(@Opt("a"
+                    /* annotation marker */
+                ) String value) {}
+            }
+            """,
+            """
             class T {
                 boolean ready() { return true; }
                 void f() {
@@ -601,6 +617,35 @@ class CommentBoundaryPreservationTest {
                 }
             }
         }
+    }
+
+    @Test
+    void commentBeforeIfCloserCountsTowardsConditionWidth() {
+        String input = """
+                class T {
+                    void f() {
+                        if (sideOne() || sideTwo() /* long long long long long long long */) f();
+                    }
+                }
+                """;
+        String expected = """
+                class T {
+                  void f() {
+                    if (sideOne()
+                        || sideTwo() /* long long long long long long long */) {
+                      f();
+                    }
+                  }
+                }
+                """;
+        FormatterConfig config = FormatterConfig.builder()
+                .indentSize(2)
+                .lineLength(65)
+                .wrapStyle(WrapStyle.BALANCED)
+                .javaLanguageLevel(JavaLanguageLevel.of(25))
+                .build();
+        assertThat(new Formatter(config, true).format(input)).isEqualTo(expected);
+        assertThat(new Formatter(config).format(input)).isEqualTo(expected);
     }
 
     @Test

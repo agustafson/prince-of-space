@@ -556,16 +556,13 @@ final class CommentUtils {
         });
         nextCodeToken(range.getEnd()).filter(right -> right.getText().equals("("))
                 .ifPresent(right -> {
-            // Leave same-line block comments to the inline printer and its width accounting.
-            int nameLine = range.getEnd().getRange().orElseThrow().end.line;
-            List<Comment> comments = takeTokenGap(root, range.getEnd(), right,
-                    token -> token.getCategory().isComment() && (token.getText().startsWith("//")
-                            || token.getRange().orElseThrow().begin.line != nameLine
-                            || token.getRange().orElseThrow().end.line != nameLine));
-            if (!comments.isEmpty()) {
-                call.getName().setData(SELECTOR_SUFFIX, comments);
-            }
-        });
+                    int nameLine = range.getEnd().getRange().orElseThrow().end.line;
+                    List<Comment> comments = takeTokenGap(root, range.getEnd(), right,
+                            token -> requiresGapCapture(token, nameLine));
+                    if (!comments.isEmpty()) {
+                        call.getName().setData(SELECTOR_SUFFIX, comments);
+                    }
+                });
     }
 
     static List<Comment> takeSelectorPrefix(Node name) {
@@ -649,11 +646,8 @@ final class CommentUtils {
             List<Comment> comments = takeTokenGap(root, left, operator);
             if (!comments.isEmpty()) {
                 expression.setData(OPERATOR_SUFFIX, comments);
-                Expression suffixOperand = expression.getLeft();
-                while (suffixOperand instanceof BinaryExpr binary) {
-                    suffixOperand = binary.getRight();
-                }
-                InlineBlockComments.addRetainedWidths(suffixOperand, left.getRange().orElseThrow().end, comments);
+                InlineBlockComments.addRetainedWidths(
+                        rightmostOperand(expression.getLeft()), left.getRange().orElseThrow().end, comments);
             }
         }
         for (IfStmt statement : root.findAll(IfStmt.class)) {
@@ -662,13 +656,21 @@ final class CommentUtils {
                 continue;
             }
             JavaToken conditionEnd = conditionTokens.orElseThrow().getEnd();
-            captureBeforeClosingParen(root, statement, conditionEnd, token -> token.getCategory().isComment());
+            captureBeforeClosingParen(root, statement, rightmostOperand(statement.getCondition()), conditionEnd,
+                    token -> token.getCategory().isComment());
             JavaToken closer = nextCodeToken(conditionEnd).orElseThrow();
             List<Comment> comments = takeTokenGap(root, closer, nextCodeToken(closer).orElseThrow());
             if (!comments.isEmpty()) {
                 statement.setData(OPERATOR_SUFFIX, comments);
             }
         }
+    }
+
+    private static Expression rightmostOperand(Expression expression) {
+        while (expression instanceof BinaryExpr binary) {
+            expression = binary.getRight();
+        }
+        return expression;
     }
 
     static Optional<JavaToken> nextCodeToken(JavaToken token) {
@@ -681,6 +683,13 @@ final class CommentUtils {
 
     private static List<Comment> takeTokenGap(Node root, JavaToken left, JavaToken right) {
         return takeTokenGap(root, left, right, token -> token.getCategory().isComment());
+    }
+
+    // Same-line block comments use the inline printer unless the gap needs its own layout.
+    private static boolean requiresGapCapture(JavaToken token, int leftLine) {
+        return token.getCategory().isComment() && (token.getText().startsWith("//")
+                || token.getRange().orElseThrow().begin.line != leftLine
+                || token.getRange().orElseThrow().end.line != leftLine);
     }
 
     private static List<Comment> takeTokenGap(Node root, JavaToken left, JavaToken right, Predicate<JavaToken> capture) {
@@ -748,7 +757,7 @@ final class CommentUtils {
             }
             nextCodeToken(declaration.getName().getTokenRange().orElseThrow().getEnd())
                     .filter(token -> token.getText().equals("("))
-                    .ifPresent(open -> captureBeforeClosingParen(root, declaration, open,
+                    .ifPresent(open -> captureBeforeClosingParen(root, declaration, declaration, open,
                             token -> token.getCategory().isComment()));
         }
     }
@@ -761,13 +770,13 @@ final class CommentUtils {
         return takeCapturedComments(owner, BEFORE_CLOSING_PAREN);
     }
 
-    private static void captureBeforeClosingParen(Node root, Node owner, JavaToken left,
+    private static void captureBeforeClosingParen(Node root, Node owner, Node widthAnchor, JavaToken left,
             Predicate<JavaToken> capture) {
         nextCodeToken(left).filter(right -> right.getText().equals(")")).ifPresent(right -> {
             List<Comment> comments = takeTokenGap(root, left, right, capture);
             if (!comments.isEmpty()) {
                 owner.setData(BEFORE_CLOSING_PAREN, comments);
-                InlineBlockComments.addRetainedWidths(owner, left.getRange().orElseThrow().end, comments);
+                InlineBlockComments.addRetainedWidths(widthAnchor, left.getRange().orElseThrow().end, comments);
             }
         });
     }
@@ -793,9 +802,12 @@ final class CommentUtils {
     }
 
     private static void captureAnnotationEnding(Node root, AnnotationExpr annotation, Node value) {
-        // A line comment can be mirrored to the name and value pair. Capture its entire gap.
-        value.getTokenRange().ifPresent(range -> captureBeforeClosingParen(root, annotation, range.getEnd(),
-                token -> token.getText().startsWith("//")));
+        value.getTokenRange().ifPresent(range -> {
+            JavaToken valueEnd = range.getEnd();
+            int valueLine = valueEnd.getRange().orElseThrow().end.line;
+            captureBeforeClosingParen(root, annotation, value, valueEnd,
+                    token -> requiresGapCapture(token, valueLine));
+        });
     }
 
     static List<Comment> takeAnnotationSuffixComments(AnnotationExpr annotation) {
