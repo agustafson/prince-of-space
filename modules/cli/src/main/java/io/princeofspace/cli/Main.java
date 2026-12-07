@@ -36,7 +36,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static java.nio.file.FileVisitResult.CONTINUE;
@@ -65,8 +64,6 @@ import static java.util.Objects.requireNonNullElse;
         description = "Format Java source using the Prince of Space formatter.")
 public final class Main implements Callable<Integer> {
     private static final String JAVA_FILE_SUFFIX = ".java";
-    private static final Pattern JAVA_LAUNCHER = Pattern.compile("(?:^|[\\s/])(?:java|jbang)(?:\\s|$)");
-    private static final Pattern JAR_LAUNCHER = Pattern.compile("(?:^|[\\s/])java\\s+(?:.*\\s+)?-jar(?:\\s|$)");
     /** Serialize stderr lines from verbose batch processing vs. error reporting. */
     private static final Object STDERR_LOCK = new Object();
 
@@ -450,7 +447,7 @@ public final class Main implements Callable<Integer> {
             if (Files.isRegularFile(abs)) {
                 String fileName = abs.getFileName().toString();
                 if (fileName.endsWith(JAVA_FILE_SUFFIX)
-                        || (!fileName.contains(".") && hasJavaLauncher(abs))) {
+                        || (!fileName.contains(".") && hasLauncherPrefix(abs))) {
                     out.add(abs);
                 }
                 continue;
@@ -477,21 +474,13 @@ public final class Main implements Callable<Integer> {
         return out;
     }
 
-    private static boolean hasJavaLauncher(Path file) throws IOException {
+    private static boolean hasLauncherPrefix(Path file) throws IOException {
         // Inspect bytes so skipped inputs need not be valid UTF-8.
         try (BufferedInputStream input = new BufferedInputStream(Files.newInputStream(file))) {
             int first = input.read();
             int second = input.read();
-            boolean shebang = first == '#' && second == '!';
-            boolean jbang = first == '/' && second == '/';
-            if (!shebang && !jbang) {
-                return false;
-            }
-            StringBuilder header = new StringBuilder();
-            for (int ch = input.read(); ch != -1 && ch != '\n' && ch != '\r'; ch = input.read()) {
-                header.append((char) ch);
-            }
-            return JAVA_LAUNCHER.matcher(header).find() && !JAR_LAUNCHER.matcher(header).find();
+            return (first == '#' && second == '!')
+                    || (first == '/' && second == '/' && input.read() == '/');
         } catch (AccessDeniedException e) {
             return false;
         }

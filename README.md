@@ -63,8 +63,9 @@ String formatted = formatter.format(sourceCode);
 java -jar modules/cli/build/libs/prince-of-space-cli-*.jar --help
 ```
 
-Pass extensionless scripts with a Java or JBang launcher line as explicit file paths. Directory inputs select `.java` files.
+Pass extensionless files starting with `#!` or `///` as explicit file paths. Directory inputs select `.java` files.
 The formatter preserves a `#!` header on the first line and formats the Java body.
+Marked files must contain Java source; invalid Java or non-UTF-8 content produces an error without changing the file.
 
 Common flags:
 
