@@ -110,9 +110,13 @@ class MainTest {
                 """;
         for (String launcher : List.of(
                 "#!/usr/bin/env -S java --source 17",
+                "#!/usr/bin/env -S java --source 17 -Ddescription=\"run -jar now\"",
                 "#!/path/to/java",
+                "#!/opt/java/bin/launcher",
+                "#!/custom-launcher",
                 "#!/usr/bin/env jbang",
-                "//usr/bin/env jbang \"$0\" \"$@\" ; exit $?",
+                "/// Documentation for Hello.",
+                "///",
                 "///usr/bin/env jbang \"$0\" \"$@\" ; exit $?")) {
             String input = launcher + "\nclass Hello {int answer(){return 42;}}\n";
             Files.writeString(script, input);
@@ -138,11 +142,13 @@ class MainTest {
     @Test
     void invalidExplicitScriptRemainsUnchanged(@TempDir Path dir) throws Exception {
         Path script = dir.resolve("hello");
-        String input = "#!/usr/bin/env -S java --source 17\nclass {{{\n";
-        Files.writeString(script, input);
+        for (String header : List.of("#!/usr/bin/env -S java --source 17", "#!/bin/sh", "/// Documentation")) {
+            String input = header + "\nclass {{{\n";
+            Files.writeString(script, input);
 
-        assertThat(Main.applicationCommandLine().execute(script.toString())).isEqualTo(2);
-        assertThat(Files.readString(script)).isEqualTo(input);
+            assertThat(Main.applicationCommandLine().execute(script.toString())).isEqualTo(2);
+            assertThat(Files.readString(script)).isEqualTo(input);
+        }
     }
 
     @Test
@@ -162,36 +168,55 @@ class MainTest {
     }
 
     @Test
-    void skipsExtensionlessFilesWithoutJavaLauncher(@TempDir Path dir) throws Exception {
+    void skipsExtensionlessFilesWithoutLauncherPrefix(@TempDir Path dir) throws Exception {
         Path javaSource = Files.writeString(dir.resolve(SAMPLE_JAVA), "class T {int x=1;}\n");
         String licence = "All rights reserved.\n";
         Path licenceFile = Files.writeString(dir.resolve("LICENSE"), licence);
-        String shell = "#!/bin/sh\necho hello\n";
-        Path wrapper = Files.writeString(dir.resolve("gradlew"), shell);
         Path binary = dir.resolve("native-tool");
         byte[] bytes = {(byte) 0xff};
         Files.write(binary, bytes);
 
         assertThat(Main.applicationCommandLine().execute(
-                        javaSource.toString(), licenceFile.toString(), wrapper.toString(), binary.toString()))
+                        javaSource.toString(), licenceFile.toString(), binary.toString()))
                 .isZero();
         assertThat(Files.readString(javaSource)).isEqualTo("class T {\n    int x = 1;\n}\n");
         assertThat(Files.readString(licenceFile)).isEqualTo(licence);
-        assertThat(Files.readString(wrapper)).isEqualTo(shell);
         assertThat(Files.readAllBytes(binary)).isEqualTo(bytes);
     }
 
     @Test
-    void skipsExecutableJar(@TempDir Path dir) throws Exception {
-        Path javaSource = Files.writeString(dir.resolve(SAMPLE_JAVA), "class T {int x=1;}\n");
-        Path jar = dir.resolve("application");
-        Files.writeString(jar, "#!/usr/bin/env -S java -jar\n");
-        Files.write(jar, new byte[] {(byte) 0xff}, StandardOpenOption.APPEND);
-        byte[] jarBytes = Files.readAllBytes(jar);
+    void skipsOrdinaryLineComments(@TempDir Path dir) throws Exception {
+        Path javaSource = dir.resolve(SAMPLE_JAVA);
+        Path guide = dir.resolve("GUIDE");
+        for (String header : List.of(
+                "// Notes about java",
+                "// java notes",
+                "//usr/bin/env jbang \"$0\" \"$@\" ; exit $?")) {
+            Files.writeString(javaSource, "class T {int x=1;}\n");
+            String content = header + "\nnot Java\n";
+            Files.writeString(guide, content);
 
-        assertThat(Main.applicationCommandLine().execute(javaSource.toString(), jar.toString())).isZero();
-        assertThat(Files.readString(javaSource)).isEqualTo("class T {\n    int x = 1;\n}\n");
-        assertThat(Files.readAllBytes(jar)).isEqualTo(jarBytes);
+            assertThat(Main.applicationCommandLine().execute(javaSource.toString(), guide.toString())).isZero();
+            assertThat(Files.readString(javaSource)).isEqualTo("class T {\n    int x = 1;\n}\n");
+            assertThat(Files.readString(guide)).isEqualTo(content);
+        }
+    }
+
+    @Test
+    void rejectsNonUtf8LauncherContentWithoutChangingIt(@TempDir Path dir) throws Exception {
+        Path jar = dir.resolve("application");
+        for (String launcher : List.of(
+                "#!/usr/bin/env -S java -jar",
+                "#!/usr/bin/java -jar",
+                "#!/usr/bin/env -S java '-jar'")) {
+            Files.writeString(jar, launcher + "\n");
+            Files.write(jar, new byte[] {(byte) 0xff}, StandardOpenOption.APPEND);
+            byte[] jarBytes = Files.readAllBytes(jar);
+
+            assertThat(Main.collectJavaFiles(List.of(jar), false)).containsExactly(jar);
+            assertThat(Main.applicationCommandLine().execute(jar.toString())).isEqualTo(2);
+            assertThat(Files.readAllBytes(jar)).isEqualTo(jarBytes);
+        }
     }
 
     @Test
