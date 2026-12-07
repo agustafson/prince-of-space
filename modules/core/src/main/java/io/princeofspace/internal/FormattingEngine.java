@@ -198,11 +198,15 @@ public final class FormattingEngine {
 
     private FormatResult singlePassFormat(String sourceCode) {
         long t0 = System.nanoTime();
+        String shebang = sourceCode.startsWith("#!") ? sourceCode.lines().findFirst().orElseThrow() : "";
+        // Retain the line terminator so parser diagnostics keep their original line numbers.
+        String javaSource = sourceCode.substring(shebang.length());
+
         // Decode before parsing: JavaParser's Unicode processor remaps node positions without comments.
-        ParseResult<CompilationUnit> result = sourceCode.contains("\\u")
+        ParseResult<CompilationUnit> result = javaSource.contains("\\u")
                 ? parser.parse(ParseStart.COMPILATION_UNIT,
-                        new UnicodeEscapeProcessingProvider(Providers.provider(sourceCode)))
-                : parser.parse(sourceCode);
+                        new UnicodeEscapeProcessingProvider(Providers.provider(javaSource)))
+                : parser.parse(javaSource);
         long tAfterParse = System.nanoTime();
         if (!result.isSuccessful() && supportsLambdaVar) {
             removeSpuriousLambdaVarProblems(result);
@@ -214,7 +218,7 @@ public final class FormattingEngine {
             List<String> problems = result.getProblems().stream().map(Problem::toString).toList();
             return new FormatResult.ParseFailure(problems);
         }
-        return result.getResult()
+        FormatResult formatted = result.getResult()
                 .map(cu -> printAfterTransform(cu, t0, tAfterParse))
                 .orElseGet(
                         () -> {
@@ -223,6 +227,11 @@ public final class FormattingEngine {
                             }
                             return new FormatResult.EmptyCompilationUnit();
                         });
+        if (!shebang.isEmpty() && formatted instanceof FormatResult.Success success) {
+            return new FormatResult.Success(
+                    shebang + FormatterConfig.DEFAULT_PRINTER_LINE_SEPARATOR + success.formattedSource());
+        }
+        return formatted;
     }
 
     private static void removeSpuriousLambdaVarProblems(ParseResult<CompilationUnit> result) {

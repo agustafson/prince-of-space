@@ -9,6 +9,10 @@ This document lists the key formatting decision points for the Prince of Space f
 
 Inline block comments carry placement intent: `null /* serviceName */,` likely explains what the value refers to. Keep the comment before the comma, beside that value. Likewise, preserve a value comment before `;` or a comment before an identifier such as `String /* domain */ serviceName`. Moving a comment outside its neighboring tokens can change what it appears to describe, even when the Java program still compiles. See [Rule 10](canonical-formatting-rules.md#rule-10-comments-and-annotation-safety).
 
+Java launcher scripts can start with a `#!` header. The formatter preserves its contents, then emits LF and the
+formatted Java body. Blank lines between the header and the body are removed. JBang `///usr/bin/env` launchers,
+directives such as `//DEPS`, and Markdown Javadoc contents are preserved. See TDR-032.
+
 ---
 
 ## Part 1: Configuration Options (The Knobs)

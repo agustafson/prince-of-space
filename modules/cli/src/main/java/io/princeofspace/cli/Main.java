@@ -19,6 +19,7 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -35,6 +36,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static java.nio.file.FileVisitResult.CONTINUE;
@@ -63,6 +65,8 @@ import static java.util.Objects.requireNonNullElse;
         description = "Format Java source using the Prince of Space formatter.")
 public final class Main implements Callable<Integer> {
     private static final String JAVA_FILE_SUFFIX = ".java";
+    private static final Pattern JAVA_LAUNCHER = Pattern.compile("(?:^|[\\s/])(?:java|jbang)(?:\\s|$)");
+    private static final Pattern JAR_LAUNCHER = Pattern.compile("(?:^|[\\s/])java\\s+(?:.*\\s+)?-jar(?:\\s|$)");
     /** Serialize stderr lines from verbose batch processing vs. error reporting. */
     private static final Object STDERR_LOCK = new Object();
 
@@ -149,7 +153,7 @@ public final class Main implements Callable<Integer> {
     @CommandLine.Option(names = {"-v", "--verbose"}, description = "Log each file processed to stderr.")
     private boolean verbose;
 
-    @CommandLine.Parameters(arity = "0..*", paramLabel = "PATH", description = ".java files or directories")
+    @CommandLine.Parameters(arity = "0..*", paramLabel = "PATH", description = "Java source files or directories")
     private final List<Path> paths = new ArrayList<>();
 
     /**
@@ -210,12 +214,12 @@ public final class Main implements Callable<Integer> {
                 return runStdin(formatter);
             }
             if (paths.isEmpty()) {
-                errLine("error: no inputs (pass .java paths or directories, or use --stdin)");
+                errLine("error: no inputs (pass Java source paths or directories, or use --stdin)");
                 return 2;
             }
             List<Path> files = collectJavaFiles(paths, recursive);
             if (files.isEmpty()) {
-                errLine("error: no .java files matched");
+                errLine("error: no Java source files matched");
                 return 2;
             }
             if (failFast && !check) {
@@ -428,7 +432,7 @@ public final class Main implements Callable<Integer> {
     }
 
     /**
-     * Collects {@code .java} inputs from CLI paths.
+     * Collects explicit source files and {@code .java} files from directory paths.
      *
      * <p><b>Git vs walk:</b> When a directory sits inside a Git work tree and {@code recursive} is {@code true},
      * indexed and untracked {@code .java} paths come from {@code git ls-files} (two runs — tracked files and
@@ -444,7 +448,9 @@ public final class Main implements Callable<Integer> {
                 throw new IOException("No such path: " + p);
             }
             if (Files.isRegularFile(abs)) {
-                if (abs.toString().endsWith(JAVA_FILE_SUFFIX)) {
+                String fileName = abs.getFileName().toString();
+                if (fileName.endsWith(JAVA_FILE_SUFFIX)
+                        || (!fileName.contains(".") && hasJavaLauncher(abs))) {
                     out.add(abs);
                 }
                 continue;
@@ -469,6 +475,26 @@ public final class Main implements Callable<Integer> {
         }
         out.sort(Comparator.comparing(Path::toString));
         return out;
+    }
+
+    private static boolean hasJavaLauncher(Path file) throws IOException {
+        // Inspect bytes so skipped inputs need not be valid UTF-8.
+        try (BufferedInputStream input = new BufferedInputStream(Files.newInputStream(file))) {
+            int first = input.read();
+            int second = input.read();
+            boolean shebang = first == '#' && second == '!';
+            boolean jbang = first == '/' && second == '/';
+            if (!shebang && !jbang) {
+                return false;
+            }
+            StringBuilder header = new StringBuilder();
+            for (int ch = input.read(); ch != -1 && ch != '\n' && ch != '\r'; ch = input.read()) {
+                header.append((char) ch);
+            }
+            return JAVA_LAUNCHER.matcher(header).find() && !JAR_LAUNCHER.matcher(header).find();
+        } catch (AccessDeniedException e) {
+            return false;
+        }
     }
 
     /**

@@ -10,6 +10,9 @@ This document is the canonical, normative rule set for Prince of Space formatter
 
 These rules define output shape for Java formatting in `modules/core`.
 
+- Preserve the contents of a `#!` header at the start of the source, followed by LF and the formatted Java body.
+  Parser diagnostic line numbers include the header line. See TDR-032.
+
 - Public configuration knobs are:
   - `indentStyle`
   - `indentSize`
@@ -108,6 +111,7 @@ For wrapped argument/parameter-like lists:
 
 ### Rule 9: Blank lines
 
+- Remove blank lines between a leading `#!` header and the Java body.
 - Collapse multiple blank lines to at most one.
 - No blank line immediately after an opening brace.
 - No blank line immediately before a closing brace.

@@ -3,6 +3,8 @@ package io.princeofspace.cli;
 import io.princeofspace.Formatter;
 import io.princeofspace.model.FormatterConfig;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayInputStream;
@@ -13,10 +15,14 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
+@SuppressWarnings("PMD.AvoidDuplicateLiterals")
 class MainTest {
     private static final String GIT_COMMAND = "git";
     private static final String SAMPLE_JAVA = "T.java";
@@ -42,7 +48,8 @@ class MainTest {
     @Test
     @SuppressWarnings("PMD.CloseResource")
     void stdinRoundTrip() throws Exception {
-        String input = "class T { void m() { int x=1;} }";
+        String header = "#!/usr/bin/env -S java --source 17\n";
+        String input = header + "class T { void m() { int x=1;} }";
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         java.io.InputStream oldIn = System.in;
         PrintStream oldOut = System.out;
@@ -56,7 +63,7 @@ class MainTest {
             System.setIn(oldIn);
             System.setOut(oldOut);
         }
-        assertThat(out.toString(StandardCharsets.UTF_8)).contains("int x = 1;");
+        assertThat(out.toString(StandardCharsets.UTF_8)).startsWith(header).contains("int x = 1;");
     }
 
     @Test
@@ -89,6 +96,133 @@ class MainTest {
 
         assertThat(code).isZero();
         assertThat(Files.readString(f)).contains("int x = 1;");
+    }
+
+    @Test
+    void formatsExplicitScriptsWithoutExtension(@TempDir Path dir) throws Exception {
+        Path script = dir.resolve("hello");
+        String formattedBody = """
+                class Hello {
+                    int answer() {
+                        return 42;
+                    }
+                }
+                """;
+        for (String launcher : List.of(
+                "#!/usr/bin/env -S java --source 17",
+                "#!/path/to/java",
+                "#!/usr/bin/env jbang",
+                "//usr/bin/env jbang \"$0\" \"$@\" ; exit $?",
+                "///usr/bin/env jbang \"$0\" \"$@\" ; exit $?")) {
+            String input = launcher + "\nclass Hello {int answer(){return 42;}}\n";
+            Files.writeString(script, input);
+
+            assertThat(Main.applicationCommandLine().execute("--check", script.toString())).isEqualTo(1);
+            assertThat(Files.readString(script)).isEqualTo(input);
+            assertThat(Main.applicationCommandLine().execute(script.toString())).isZero();
+            assertThat(Files.readString(script)).isEqualTo(launcher + "\n" + formattedBody);
+            assertThat(Main.applicationCommandLine().execute("--check", script.toString())).isZero();
+        }
+    }
+
+    @Test
+    void directoryInputsSelectOnlyJavaFiles(@TempDir Path dir) throws Exception {
+        Path javaSource = Files.writeString(dir.resolve(SAMPLE_JAVA), "class T {}\n");
+        Files.writeString(dir.resolve("hello"), "#!/usr/bin/env -S java --source 17\nclass Hello {}\n");
+        Files.writeString(dir.resolve("hello.sh"), "#!/bin/sh\necho hello\n");
+
+        assertThat(Main.collectJavaFiles(List.of(dir), false)).containsExactly(javaSource);
+        assertThat(Main.collectJavaFiles(List.of(dir), true)).containsExactly(javaSource);
+    }
+
+    @Test
+    void invalidExplicitScriptRemainsUnchanged(@TempDir Path dir) throws Exception {
+        Path script = dir.resolve("hello");
+        String input = "#!/usr/bin/env -S java --source 17\nclass {{{\n";
+        Files.writeString(script, input);
+
+        assertThat(Main.applicationCommandLine().execute(script.toString())).isEqualTo(2);
+        assertThat(Files.readString(script)).isEqualTo(input);
+    }
+
+    @Test
+    void skipsExplicitFilesWithNonJavaExtensions(@TempDir Path dir) throws Exception {
+        Path javaSource = Files.writeString(dir.resolve(SAMPLE_JAVA), "class T {int x=1;}\n");
+        String markdown = "# Readme\n";
+        Path readme = Files.writeString(dir.resolve("README.md"), markdown);
+        Path binary = dir.resolve("image.bin");
+        byte[] bytes = {(byte) 0xff};
+        Files.write(binary, bytes);
+
+        assertThat(Main.applicationCommandLine().execute(javaSource.toString(), readme.toString(), binary.toString()))
+                .isZero();
+        assertThat(Files.readString(javaSource)).isEqualTo("class T {\n    int x = 1;\n}\n");
+        assertThat(Files.readString(readme)).isEqualTo(markdown);
+        assertThat(Files.readAllBytes(binary)).isEqualTo(bytes);
+    }
+
+    @Test
+    void skipsExtensionlessFilesWithoutJavaLauncher(@TempDir Path dir) throws Exception {
+        Path javaSource = Files.writeString(dir.resolve(SAMPLE_JAVA), "class T {int x=1;}\n");
+        String licence = "All rights reserved.\n";
+        Path licenceFile = Files.writeString(dir.resolve("LICENSE"), licence);
+        String shell = "#!/bin/sh\necho hello\n";
+        Path wrapper = Files.writeString(dir.resolve("gradlew"), shell);
+        Path binary = dir.resolve("native-tool");
+        byte[] bytes = {(byte) 0xff};
+        Files.write(binary, bytes);
+
+        assertThat(Main.applicationCommandLine().execute(
+                        javaSource.toString(), licenceFile.toString(), wrapper.toString(), binary.toString()))
+                .isZero();
+        assertThat(Files.readString(javaSource)).isEqualTo("class T {\n    int x = 1;\n}\n");
+        assertThat(Files.readString(licenceFile)).isEqualTo(licence);
+        assertThat(Files.readString(wrapper)).isEqualTo(shell);
+        assertThat(Files.readAllBytes(binary)).isEqualTo(bytes);
+    }
+
+    @Test
+    void skipsExecutableJar(@TempDir Path dir) throws Exception {
+        Path javaSource = Files.writeString(dir.resolve(SAMPLE_JAVA), "class T {int x=1;}\n");
+        Path jar = dir.resolve("application");
+        Files.writeString(jar, "#!/usr/bin/env -S java -jar\n");
+        Files.write(jar, new byte[] {(byte) 0xff}, StandardOpenOption.APPEND);
+        byte[] jarBytes = Files.readAllBytes(jar);
+
+        assertThat(Main.applicationCommandLine().execute(javaSource.toString(), jar.toString())).isZero();
+        assertThat(Files.readString(javaSource)).isEqualTo("class T {\n    int x = 1;\n}\n");
+        assertThat(Files.readAllBytes(jar)).isEqualTo(jarBytes);
+    }
+
+    @Test
+    @EnabledOnOs({OS.LINUX, OS.MAC})
+    void skipsUnreadableExtensionlessFile(@TempDir Path dir) throws Exception {
+        Path javaSource = Files.writeString(dir.resolve(SAMPLE_JAVA), "class T {int x=1;}\n");
+        Path unreadable = Files.writeString(dir.resolve("unreadable"), "not Java\n");
+        var permissions = Files.getPosixFilePermissions(unreadable);
+        try {
+            Files.setPosixFilePermissions(unreadable, PosixFilePermissions.fromString("---------"));
+            assumeFalse(Files.isReadable(unreadable));
+
+            assertThat(Main.applicationCommandLine().execute(javaSource.toString(), unreadable.toString())).isZero();
+            assertThat(Files.readString(javaSource)).isEqualTo("class T {\n    int x = 1;\n}\n");
+        } finally {
+            Files.setPosixFilePermissions(unreadable, permissions);
+        }
+    }
+
+    @Test
+    @EnabledOnOs({OS.LINUX, OS.MAC})
+    void preservesExecutablePermissions(@TempDir Path dir) throws Exception {
+        Path script = dir.resolve("hello");
+        String header = "#!/usr/bin/env -S java --source 17\n";
+        Files.writeString(script, header + "class Hello {int x=1;}\n");
+        var permissions = PosixFilePermissions.fromString("rwxr-x---");
+        Files.setPosixFilePermissions(script, permissions);
+
+        assertThat(Main.applicationCommandLine().execute(script.toString())).isZero();
+        assertThat(Files.readString(script)).isEqualTo(header + "class Hello {\n    int x = 1;\n}\n");
+        assertThat(Files.getPosixFilePermissions(script)).isEqualTo(permissions);
     }
 
     @Test
