@@ -7,6 +7,7 @@ import com.github.javaparser.ast.comments.LineComment;
 import com.github.javaparser.ast.expr.Expression;
 import com.github.javaparser.ast.expr.LambdaExpr;
 import com.github.javaparser.ast.expr.MethodCallExpr;
+import com.github.javaparser.ast.nodeTypes.NodeWithArguments;
 import com.github.javaparser.ast.stmt.BlockStmt;
 import com.github.javaparser.ast.type.Type;
 import com.github.javaparser.ast.type.TypeParameter;
@@ -52,7 +53,8 @@ final class ArgumentListFormatter {
      */
     boolean argsNeedWrap(NodeList<? extends Expression> args) {
         int width = ctx.column() + 1 + methodChainFormatter.argsFlatWidth(args);
-        return width > fmt.lineLength();
+        return width > fmt.lineLength() || (fmt.wrapStyle() == WrapStyle.NARROW && args.size() > SINGLE_ITEM_COUNT
+                && args.getParentNode().orElse(null) instanceof NodeWithArguments<?>);
     }
 
     /**
@@ -179,6 +181,7 @@ final class ArgumentListFormatter {
 
     private void printArgumentWithOptionalBlockLambdaIndent(Expression expression, Void arg) {
         if (expression instanceof LambdaExpr lambda && lambda.getBody() instanceof BlockStmt) {
+            ctx.print("");
             int lambdaColumn = ctx.column();
             ctx.indentWithAlignToSafe(lambdaColumn);
             try {
@@ -294,7 +297,8 @@ final class ArgumentListFormatter {
      */
     boolean paramsNeedWrap(NodeList<Parameter> ps) {
         int width = ctx.column() + 1 + paramsFlatWidth(ps);
-        return width > fmt.lineLength() || ps.stream().anyMatch(CommentUtils::hasLeadingLineOrBlockComment);
+        return width > fmt.lineLength() || (fmt.wrapStyle() == WrapStyle.NARROW && ps.size() > SINGLE_ITEM_COUNT)
+                || ps.stream().anyMatch(CommentUtils::hasLeadingLineOrBlockComment);
     }
 
     /**

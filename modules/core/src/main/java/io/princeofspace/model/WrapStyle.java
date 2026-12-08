@@ -5,7 +5,7 @@ package io.princeofspace.model;
  *
  * <ul>
  *   <li>{@link #WIDE} — Keep as much on one line as possible; only wrap what's needed.
- *   <li>{@link #NARROW} — If any wrapping is needed, put one element per line.
+ *   <li>{@link #NARROW} — Wrap method chains and put multi-item arguments, parameters and array initializers on separate lines.
  *   <li>{@link #BALANCED} — All-or-nothing: fits on one line, or each element gets its own line.
  * </ul>
  */
