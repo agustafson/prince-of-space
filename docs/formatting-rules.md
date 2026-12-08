@@ -255,6 +255,8 @@ Continuation indent is always `2 * indentSize` (e.g. 8 spaces with the default `
 
 ### Method Chaining (Fluent APIs / Builders / Streams)
 
+In `narrow` mode, a chain with at least two dotted calls wraps even when it fits on one line.
+
 When a chain **wraps** (line length exceeded, or a lambda-heavy chain forces wrapping), each **chained** call is placed on its **own** line with a **leading dot** (same idea as Kotlin's fluent style and Prettier's typical JS/TS chains). The **receiver** is alone on the first line; every `.method(...)` after it starts a continuation line. Each continuation line is indented by adding **one `indentSize` step** on top of the active enclosing indent (not the `2 * indentSize` continuation indent used for delimited list continuations, and not dot-aligned into the horizon).
 
 ```java
