@@ -33,9 +33,11 @@ public class FormatterShowcase
     private final ExecutorService executorService;
     // Scenario 2b: Long field lambda initializer
     private static final java.util.function.Predicate<String> LONG_FIELD_LAMBDA_FILTER =
-            value -> value != null && value
-                .trim()
-                .length() > 3 && value.startsWith("prefix");
+            value -> value != null
+                    && value
+                        .trim()
+                        .length() > 3
+                    && value.startsWith("prefix");
 
     // Scenario 3: Constructor with many parameters
     public FormatterShowcase(
@@ -77,7 +79,8 @@ public class FormatterShowcase
     public List<String> getProcessedItems() {
         return items
             .stream()
-            .filter(item -> item != null && !item.isBlank())
+            .filter(item -> item != null
+                    && !item.isBlank())
             .map(String::trim)
             .map(String::toLowerCase)
             .filter(item -> item.length() > 3)
@@ -115,7 +118,8 @@ public class FormatterShowcase
             .stream()
             .filter(item -> {
                 var trimmed = item.trim();
-                return !trimmed.isEmpty() && trimmed.length() > 3;
+                return !trimmed.isEmpty()
+                        && trimmed.length() > 3;
             })
             .forEach(item -> System.out.println(item));
 
@@ -144,7 +148,8 @@ public class FormatterShowcase
     // Scenario 8: Ternary expressions
     public String getDisplayName() {
         var shortTernary = items.isEmpty(/* collection */) ? "none" : "some";
-        var longTernary = legacyField != null && !legacyField.isBlank()
+        var longTernary = legacyField != null
+                && !legacyField.isBlank()
                 ? /* preferred */ legacyField
                     .trim()
                     .toUpperCase()
@@ -164,7 +169,8 @@ public class FormatterShowcase
                 && !items.isEmpty()
                 && items
                     .stream()
-                    .allMatch(item -> item != null && !item.isBlank())
+                    .allMatch(item -> item != null
+                            && !item.isBlank())
                 && complexGenericField != null
                 && complexGenericField.size() > 0;
     }
@@ -207,7 +213,8 @@ public class FormatterShowcase
     public Map<String, List<String>> groupByFirstLetter() {
         return items
             .stream()
-            .filter(item -> item != null && !item.isBlank())
+            .filter(item -> item != null
+                    && !item.isBlank())
             .collect(Collectors.groupingBy(
                     item -> String
                         .valueOf(item.charAt(0))
@@ -371,11 +378,13 @@ public class FormatterShowcase
         boolean validate(T item);
 
         default Validator<T> and(Validator<T> other) {
-            return item -> this.validate(item) && other.validate(item);
+            return item -> this.validate(item)
+                    && other.validate(item);
         }
 
         default Validator<T> or(Validator<T> other) {
-            return item -> this.validate(item) || other.validate(item);
+            return item -> this.validate(item)
+                    || other.validate(item);
         }
 
         static <T> Validator<T> alwaysTrue() {
@@ -441,7 +450,8 @@ public class FormatterShowcase
             return "Circle with radius " + circle.radius() + " and area " + String.format(
                     "%.2f",
                     circle.area());
-        } else if (shape instanceof Shape.Rectangle rect && rect.width() == rect.height()) {
+        } else if (shape instanceof Shape.Rectangle rect
+                && rect.width() == rect.height()) {
             return "Square with side " + rect.width();
         } else if (shape instanceof Shape.Rectangle rect) {
             return "Rectangle " + rect.width() + " by " + rect.height();
@@ -481,7 +491,10 @@ public class FormatterShowcase
         int sum = 0;
         for (
                 int i = 0, j = 0;
-                i < items.size() && j < items.size() && legacyField != null && legacyField.length() > 0;
+                i < items.size()
+                        && j < items.size()
+                        && legacyField != null
+                        && legacyField.length() > 0;
                 i++, j++) {
             sum += i + j;
         }
@@ -583,7 +596,9 @@ public class FormatterShowcase
 
     // Scenario 39: Long assert message
     public void longAssert() {
-        assert legacyField != null && items != null && !items.isEmpty() : 
+        assert legacyField != null
+                && items != null
+                && !items.isEmpty() : 
                 "legacyField and items must be populated before calling longAssert in production systems "
                 + "with strict validation rules enabled";
     }
@@ -654,7 +669,8 @@ public class FormatterShowcase
     public String longReturnExpression() {
         return items
             .stream()
-            .filter(item -> item != null && !item.isEmpty())
+            .filter(item -> item != null
+                    && !item.isEmpty())
             .map(String::trim)
             .sorted()
             .findFirst()
@@ -984,7 +1000,8 @@ public class FormatterShowcase
 
         @Override
         public boolean test(Scenario59PipelineStage candidate) {
-            return candidate != null && candidate.ordinal() >= ordinal();
+            return candidate != null
+                    && candidate.ordinal() >= ordinal();
         }
 
         @Override
@@ -1072,9 +1089,10 @@ public class FormatterShowcase
             .<String>map(Function
                 .<String, String>identity()
                 .andThen(String::trim))
-            .filter(s -> s != null && !s
-                .trim()
-                .isEmpty())
+            .filter(s -> s != null
+                    && !s
+                        .trim()
+                        .isEmpty())
             .collect(java.util.stream.Collectors.<String, java.util.TreeSet<String>>toCollection(() -> new java.util.TreeSet<>(
                     comparatorForScenario61ExtraLongSymbolicTail)));
     }
@@ -1121,7 +1139,8 @@ public class FormatterShowcase
     public void scenario63NestedLambdasFanout() {
         items.forEach(outerLine -> executorService.submit(() -> items
             .stream()
-            .filter(inner -> inner != null && inner.compareTo(outerLine) != 0)
+            .filter(inner -> inner != null
+                    && inner.compareTo(outerLine) != 0)
             .forEach(innerLine -> {
                 Runnable scoped = () -> System.out.println(innerLine + outerLine + showroomScenario63Tail());
                 scoped.run();

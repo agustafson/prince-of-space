@@ -84,7 +84,7 @@ These rules define output shape for Java formatting in `modules/core`.
 
 ### Rule 6: Wrapped binary/operator chains
 
-- Wrapped binary/logical chains place operators at the start of continuation lines.
+- Wrapped binary/logical chains place operators at the start of continuation lines. In `narrow` mode, logical `&&` and `||` expressions wrap even when they fit.
 - Operator chain wrapping must follow Rule 5.
 
 ### Rule 7: Method chains

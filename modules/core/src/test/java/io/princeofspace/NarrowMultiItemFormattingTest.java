@@ -105,4 +105,28 @@ class NarrowMultiItemFormattingTest {
             assertThat(formatter.format(output)).isEqualTo(output);
         }
     }
+    @Test
+    void wrapsLogicalOperatorsAndAlignsNestedChains() {
+        String input = "class T { java.util.function.Predicate<String> p = value -> value != null && "
+                + "value.trim().length() > 3 && value.startsWith(\"prefix\"); "
+                + "boolean f(boolean a, boolean b) { return a || b; } }";
+        for (IndentStyle style : IndentStyle.values()) {
+            String unit = style == IndentStyle.TABS ? "\t" : "    ";
+            Formatter formatter = new Formatter(FormatterConfig.builder()
+                    .lineLength(80)
+                    .wrapStyle(WrapStyle.NARROW)
+                    .indentStyle(style)
+                    .indentSize(style == IndentStyle.TABS ? 1 : 4)
+                    .build());
+            String output = formatter.format(input);
+            assertThat(output).contains(unit.repeat(3) + "value -> value != null\n"
+                    + unit.repeat(5) + "&& value\n"
+                    + unit.repeat(6) + ".trim()\n"
+                    + unit.repeat(6) + ".length() > 3\n"
+                    + unit.repeat(5) + "&& value.startsWith(\"prefix\");")
+                    .contains("return a\n" + unit.repeat(4) + "|| b;");
+            assertThat(formatter.format(output)).isEqualTo(output);
+        }
+    }
+
 }
