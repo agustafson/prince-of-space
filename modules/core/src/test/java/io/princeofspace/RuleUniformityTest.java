@@ -79,4 +79,21 @@ class RuleUniformityTest {
                 .isEqualTo(b.lines().count());
         assertThat(narrow.format(n)).isEqualTo(n);
     }
+    @Test
+    void narrowWrapsShortNestedChainsAndPreservesSimpleCalls() {
+        Formatter formatter = new Formatter(FormatterConfig.builder().wrapStyle(WrapStyle.NARROW).build());
+        String input = """
+                class T {
+                    void f() {
+                        Object result = Person.builder().license(License.builder().id("id").build()).build();
+                        simple.call();
+                    }
+                }
+                """;
+        String output = formatter.format(input);
+        assertThat(output).contains("Person\n            .builder()")
+                .contains("License\n                .builder()\n                .id(\"id\")\n                .build()")
+                .contains("simple.call();");
+        assertThat(formatter.format(output)).isEqualTo(output);
+    }
 }
