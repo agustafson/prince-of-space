@@ -8,12 +8,10 @@ import com.github.javaparser.Token;
 import java.util.Arrays;
 
 import static com.github.javaparser.GeneratedJavaParserConstants.EOF;
-import static com.github.javaparser.GeneratedJavaParserConstants.JAVADOC_COMMENT;
-import static com.github.javaparser.GeneratedJavaParserConstants.MULTI_LINE_COMMENT;
 import static com.github.javaparser.GeneratedJavaParserConstants.TEXT_BLOCK_LITERAL;
 
 /**
- * Post-processes formatted output to enforce structural blank-line rules outside literals and comments:
+ * Post-processes formatted output to enforce blank-line rules outside text blocks:
  *
  * <ol>
  *   <li>No blank line immediately after a line that ends with <code>{</code> (including type bodies).
@@ -59,7 +57,7 @@ final class BlankLineNormalizer {
 
         // Decide which lines to keep. A line is "blank" when it contains only whitespace.
         boolean[] keep = new boolean[lineCount];
-        keepLiteralAndCommentLines(source, lineBounds, keep);
+        keepTextBlockLines(source, keep);
         // Track last kept non-blank line index for Rule 1 and consecutive-blank checks.
         int lastKeptNonBlank = -1;
         boolean lastKeptWasBlank = false;
@@ -93,8 +91,8 @@ final class BlankLineNormalizer {
         return sb.toString();
     }
 
-    private static void keepLiteralAndCommentLines(String source, int[] lineBounds, boolean[] keep) {
-        if (!source.contains("\"\"\"") && !mayContainBlankCommentLine(source, lineBounds, keep.length)) {
+    private static void keepTextBlockLines(String source, boolean[] keep) {
+        if (!source.contains("\"\"\"")) {
             return;
         }
         GeneratedJavaParserTokenManager lexer =
@@ -102,34 +100,10 @@ final class BlankLineNormalizer {
         Token token;
         do {
             token = lexer.getNextToken();
-            // JavaParser attaches comments and whitespace to the next regular token, including EOF.
-            for (Token current = token; current != null; current = current.specialToken) {
-                if (current.kind == TEXT_BLOCK_LITERAL
-                        || current.kind == MULTI_LINE_COMMENT
-                        || current.kind == JAVADOC_COMMENT) {
-                    Arrays.fill(keep, current.beginLine - 1, current.endLine, true);
-                }
+            if (token.kind == TEXT_BLOCK_LITERAL) {
+                Arrays.fill(keep, token.beginLine - 1, token.endLine, true);
             }
         } while (token.kind != EOF);
-    }
-
-    private static boolean mayContainBlankCommentLine(String source, int[] lineBounds, int lineCount) {
-        // Raw markers can overestimate comment ranges; the lexer decides which lines to protect.
-        int line = 0;
-        int start = source.indexOf("/*");
-        while (start >= 0) {
-            int end = source.indexOf("*/", start + 2);
-            int limit = end < 0 ? source.length() : end;
-            while (line < lineCount && lineStart(lineBounds, line) < limit) {
-                if (lineStart(lineBounds, line) > start && isBlankLine(source, lineBounds, line)) {
-                    return true;
-                }
-                line++;
-            }
-            // A real opener can overlap this raw closer when the earlier opener was quoted.
-            start = end < 0 ? -1 : source.indexOf("/*", end - 1);
-        }
-        return false;
     }
 
     private static int lineStart(int[] bounds, int lineIndex) {

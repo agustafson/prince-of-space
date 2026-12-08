@@ -478,50 +478,6 @@ class CommentPreservationTest {
         assertThat(DEFAULT.format(out)).isEqualTo(out);
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"a\n\n\nb", " * a\n *\n *\n * b"})
-    void javadoc_preservesConsecutiveBlankLines(String content) {
-        String input = "/**\n" + content + "\n*/ class T {}";
-        String expected = """
-                /**
-                 * a
-                 *
-                 *
-                 * b
-                 */
-                """;
-        assertThat(new Formatter(FormatterConfig.defaults(), true).format(input)).startsWith(expected);
-        String formatted = DEFAULT.format(input);
-        assertThat(formatted).startsWith(expected);
-        assertThat(DEFAULT.format(formatted)).isEqualTo(formatted);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"\n", "\r\n", "\r"})
-    void javadoc_preservesLeadingAndTrailingBlankLines(String lineSeparator) {
-        String input = "/**\n\na\n\n\n*/ class T {}".replace("\n", lineSeparator);
-        String expected = """
-                /**
-                 *
-                 * a
-                 *
-                 *
-                 */
-                """;
-        assertThat(new Formatter(FormatterConfig.defaults(), true).format(input)).startsWith(expected);
-        String formatted = DEFAULT.format(input);
-        assertThat(formatted).startsWith(expected);
-        assertThat(DEFAULT.format(formatted)).isEqualTo(formatted);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"/** */", "/**\n*/"})
-    void emptyJavadoc_doesNotGainBlankLines(String comment) {
-        String formatted = DEFAULT.format(comment + " class T {}");
-        assertThat(formatted).startsWith("/**\n */\n");
-        assertThat(DEFAULT.format(formatted)).isEqualTo(formatted);
-    }
-
     @Test
     void endOfLineComment_preserved() {
         String input =

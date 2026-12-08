@@ -17,7 +17,6 @@ import com.github.javaparser.ast.body.VariableDeclarator;
 import com.github.javaparser.ast.comments.BlockComment;
 import com.github.javaparser.ast.comments.Comment;
 import com.github.javaparser.ast.comments.LineComment;
-import com.github.javaparser.ast.comments.TraditionalJavadocComment;
 import com.github.javaparser.ast.expr.AnnotationExpr;
 import com.github.javaparser.ast.expr.ArrayInitializerExpr;
 import com.github.javaparser.ast.expr.AssignExpr;
@@ -65,7 +64,6 @@ import io.princeofspace.model.WrapStyle;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
@@ -73,7 +71,6 @@ import java.util.Objects;
 import java.util.Optional;
 
 import static com.github.javaparser.utils.Utils.isNullOrEmpty;
-import static com.github.javaparser.utils.Utils.trimTrailingSpaces;
 
 /**
  * Width-aware pretty printer driven by {@link FormatterConfig}. Extends JavaParser's default visitor
@@ -704,35 +701,6 @@ final class PrincePrettyPrinterVisitor extends DefaultPrettyPrinterVisitor {
             return false;
         }
         return tryStmt.getResources().contains(expression);
-    }
-
-    @Override
-    public void visit(TraditionalJavadocComment comment, Void arg) {
-        printOrphanCommentsBeforeThisChildNode(comment);
-        if (getOption(ConfigOption.PRINT_COMMENTS).isEmpty() || getOption(ConfigOption.PRINT_JAVADOC).isEmpty()) {
-            return;
-        }
-        String[] lines = comment.getContent().split("\\R", -1);
-        for (int i = 0; i < lines.length; i++) {
-            String trimmed = lines[i].trim();
-            if (trimmed.startsWith("*")) {
-                lines[i] = trimmed.substring(1);
-            }
-            lines[i] = trimTrailingSpaces(lines[i]);
-        }
-        boolean prependSpace = Arrays.stream(lines).anyMatch(line -> !line.isEmpty() && !line.startsWith(" "));
-        // R9: skip delimiter-line padding while preserving every interior blank line.
-        int first = lines[0].isEmpty() ? 1 : 0;
-        int end = lines[lines.length - 1].isEmpty() ? lines.length - 1 : lines.length;
-        printer.println(comment.getHeader());
-        for (int i = first; i < end; i++) {
-            printer.print(" *");
-            if (!lines[i].isEmpty() && prependSpace) {
-                printer.print(" ");
-            }
-            printer.println(lines[i]);
-        }
-        printer.println(" " + comment.getFooter());
     }
 
     private void printNormalizedAnnotationArrayBlockComment(BlockComment blockComment) {

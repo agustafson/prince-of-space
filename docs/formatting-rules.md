@@ -417,10 +417,11 @@ if (condition) {
 
 - One blank line between methods
 - One blank line between field groups and methods
-- No more than one consecutive structural blank line (collapse multiples)
+- A blank line contains only whitespace; lines containing `*` in ordinary `/* ... */` comments are not blank
+- No more than one consecutive blank line (collapse multiples, including inside ordinary block comments)
 - No blank line after opening brace or before closing brace
 - Preserve single blank lines within method bodies (developer intent)
-- Keep blank lines inside text blocks and multiline comments, including those beside literal braces
+- Keep blank lines inside text blocks, including those beside literal braces
 
 ---
 

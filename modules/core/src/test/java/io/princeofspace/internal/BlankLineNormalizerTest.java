@@ -163,18 +163,18 @@ class BlankLineNormalizerTest {
     }
 
     @Test
-    void blockCommentBlanks_preservedWhileStructuralBlanksAreRemoved() {
+    void blockCommentBlanks_followTheBlankLineRules() {
         String comment = "/* {\n\n}\na\n\n\nb\n*/";
         String input = "class T {\n\n" + comment + "\n\n\nvoid m() {\n\n}\n\n}";
         assertThat(BlankLineNormalizer.normalize(input))
-                .isEqualTo("class T {\n" + comment + "\n\nvoid m() {\n}\n}");
+                .isEqualTo("class T {\n/* {\n}\na\n\nb\n*/\n\nvoid m() {\n}\n}");
     }
 
     @Test
-    void javadocBlanks_preservedAtEndOfSource() {
+    void javadocBlanks_normalisedAtEndOfSource() {
         String comment = "/**\nparagraph\n\n\nnext paragraph\n*/";
         assertThat(BlankLineNormalizer.normalize("class T {}\n\n\n" + comment))
-                .isEqualTo("class T {}\n\n" + comment);
+                .isEqualTo("class T {}\n\n/**\nparagraph\n\nnext paragraph\n*/");
     }
 
     @Test
@@ -186,30 +186,54 @@ class BlankLineNormalizerTest {
     }
 
     @Test
-    void blockCommentBlanks_surviveFormattingAndConvergence() {
+    void blockCommentBlanks_normalisedDuringFormattingAndConvergence() {
         String comment = "/* {\n\n}\na\n\n\nb\n*/";
         String input = "class T { void m() { use(1 " + comment + "); } }";
-        assertThat(new Formatter(FormatterConfig.defaults(), true).format(input)).contains(comment);
+        String expected = "/* {\n}\na\n\nb\n*/";
+        assertThat(new Formatter(FormatterConfig.defaults(), true).format(input)).contains(expected);
         Formatter formatter = new Formatter(FormatterConfig.defaults());
         String formatted = formatter.format(input);
-        assertThat(formatted).contains(comment);
+        assertThat(formatted).contains(expected);
         assertThat(formatter.format(formatted)).isEqualTo(formatted);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"\"/* */\"", "\"/*\"", "\"*/\""})
-    void commentBlanks_preservedAfterQuotedMarkers(String marker) {
+    void commentBlanks_normalisedAfterQuotedMarkers(String marker) {
         String comment = "/* first\n\n\nsecond */";
         String declaration = "String marker = " + marker + ";\n";
         String input = "class T {\n" + declaration + "\n\n" + comment + "\n\n\nvoid m() {}\n}";
         assertThat(BlankLineNormalizer.normalize(input))
-                .isEqualTo("class T {\n" + declaration + "\n" + comment + "\n\nvoid m() {}\n}");
+                .isEqualTo("class T {\n" + declaration + "\n/* first\n\nsecond */\n\nvoid m() {}\n}");
     }
 
     @Test
-    void commentBlanks_preservedWhenTheOpenerOverlapsAQuotedMarkersCloser() {
+    void commentBlanks_normalisedWhenTheOpenerOverlapsAQuotedMarkersCloser() {
         String comment = "/*/ first\n\n\nsecond */";
         String input = "class T {\nString marker = \"/*\";\n" + comment + "\n}";
+        assertThat(BlankLineNormalizer.normalize(input))
+                .isEqualTo("class T {\nString marker = \"/*\";\n/*/ first\n\nsecond */\n}");
+    }
+
+    @Test
+    void asteriskOnlyCommentLines_preservedDuringFormattingAndConvergence() {
+        String comment = "/*\n *\n * foo\n *\n *\n */";
+        String input = comment + "\nclass T {}";
         assertThat(BlankLineNormalizer.normalize(input)).isEqualTo(input);
+        assertThat(new Formatter(FormatterConfig.defaults(), true).format(input)).startsWith(comment);
+        Formatter formatter = new Formatter(FormatterConfig.defaults());
+        String formatted = formatter.format(input);
+        assertThat(formatted).startsWith(comment);
+        assertThat(formatter.format(formatted)).isEqualTo(formatted);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\n", "\r\n", "\r"})
+    void textBlockBlanks_preservedWhileCommentBlanksAreNormalised(String separator) {
+        String literal = "\"\"\"\n{\n\n}\na\n\n\nb\n\"\"\"";
+        String input = "class T {\n/* first\n \n\t\nsecond */\nString s = " + literal + ";\n}";
+        String expected = "class T {\n/* first\n \nsecond */\nString s = " + literal + ";\n}";
+        assertThat(BlankLineNormalizer.normalize(input.replace("\n", separator)))
+                .isEqualTo(expected.replace("\n", separator));
     }
 }
