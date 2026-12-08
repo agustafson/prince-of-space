@@ -126,7 +126,8 @@ final class BlankLineNormalizer {
                 }
                 line++;
             }
-            start = end < 0 ? -1 : source.indexOf("/*", end + 2);
+            // A real opener can overlap this raw closer when the earlier opener was quoted.
+            start = end < 0 ? -1 : source.indexOf("/*", end - 1);
         }
         return false;
     }

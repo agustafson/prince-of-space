@@ -1208,12 +1208,19 @@ public class FormatterShowcase
 	// comments stay printable
 	/**
 	 * Scenario 84 Javadoc: an escaped NUL stays printable: {@code \u0000}
+	 *
+	 *
+	 * Consecutive blank lines separate these paragraphs.
 	 */
 	private int scenario84JavadocEscapedNul;
 
+	private String scenario84QuotedCommentOpener = "/*";
 	/*
-	 * Scenario 84 block comment: surrogate escape stays escaped: \uD801 and NUL
+	 * / Scenario 84 block comment: surrogate escape stays escaped: \uD801 and NUL
 	 * \u0000
+	 * 
+	 * 
+	 * Blank lines inside this comment are preserved.
 	 */
 	private int scenario84BlockCommentEscapes;
 

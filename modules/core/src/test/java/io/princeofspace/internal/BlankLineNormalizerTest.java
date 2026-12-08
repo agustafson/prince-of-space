@@ -205,4 +205,11 @@ class BlankLineNormalizerTest {
         assertThat(BlankLineNormalizer.normalize(input))
                 .isEqualTo("class T {\n" + declaration + "\n" + comment + "\n\nvoid m() {}\n}");
     }
+
+    @Test
+    void commentBlanks_preservedWhenTheOpenerOverlapsAQuotedMarkersCloser() {
+        String comment = "/*/ first\n\n\nsecond */";
+        String input = "class T {\nString marker = \"/*\";\n" + comment + "\n}";
+        assertThat(BlankLineNormalizer.normalize(input)).isEqualTo(input);
+    }
 }
