@@ -1,6 +1,7 @@
 package io.princeofspace;
 
 import io.princeofspace.model.FormatterConfig;
+import io.princeofspace.model.IndentStyle;
 import io.princeofspace.model.WrapStyle;
 import org.junit.jupiter.api.Test;
 
@@ -83,4 +84,25 @@ class NarrowMultiItemFormattingTest {
         assertThat(formatter.format(expected)).isEqualTo(expected);
     }
 
+
+    @Test
+    void narrowNestedChainsFollowTernaryIndentWithSpacesAndTabs() {
+        String input = "class T { Object f(boolean longConditionName) { return longConditionName ? "
+                + "firstReceiver.first().second() : secondReceiver.first().second(); } }";
+        for (IndentStyle style : IndentStyle.values()) {
+            String unit = style == IndentStyle.TABS ? "\t" : "    ";
+            Formatter formatter = new Formatter(FormatterConfig.builder()
+                    .lineLength(40)
+                    .wrapStyle(WrapStyle.NARROW)
+                    .indentStyle(style)
+                    .indentSize(style == IndentStyle.TABS ? 1 : 4)
+                    .build());
+            String output = formatter.format(input);
+            assertThat(output).contains(unit.repeat(4) + "? firstReceiver\n"
+                    + unit.repeat(5) + ".first()\n" + unit.repeat(5) + ".second()")
+                    .contains(unit.repeat(4) + ": secondReceiver\n"
+                            + unit.repeat(5) + ".first()\n" + unit.repeat(5) + ".second()");
+            assertThat(formatter.format(output)).isEqualTo(output);
+        }
+    }
 }
