@@ -4,7 +4,7 @@
 // file, and it always runs the trusted publisher revision's copy — the
 // default-branch commit the publisher workflow runs from — never a version from
 // a pull request or its base branch. See .github/maintainer-check/README.md for
-// the trust model and docs/technical-decision-register.md (TDR-031) for the
+// the trust model and docs/technical-decision-register.md (TDR-035) for the
 // decision.
 //
 // Policy:

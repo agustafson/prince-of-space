@@ -7,7 +7,7 @@ name: Maintainer approval collector
 # workflow holds no secrets and no permissions. It only records which pull
 # request changed; the trusted publisher, triggered by workflow_run from the
 # default branch, does the privileged work. See .github/maintainer-check/
-# README.md and TDR-031.
+# README.md and TDR-035.
 
 on:
   pull_request:

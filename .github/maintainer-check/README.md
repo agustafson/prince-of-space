@@ -7,7 +7,7 @@ documents why, how to set the app up, and how the workflow stays trusted.
 - Trusted publisher: [`.github/workflows/maintainer-approval.yml`](../workflows/maintainer-approval.yml)
 - Unprivileged collector: [`.github/workflows/maintainer-approval-collector.yml`](../workflows/maintainer-approval-collector.yml)
 - Predicate and publisher script: [`scripts/maintainer-check/`](../../scripts/maintainer-check/)
-- Decision record: `docs/technical-decision-register.md` (TDR-031)
+- Decision record: `docs/technical-decision-register.md` (TDR-035)
 
 ## Why a dedicated app
 

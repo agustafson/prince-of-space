@@ -10,7 +10,7 @@ name: Maintainer approval
 # (.github/workflows/maintainer-approval-collector.yml), because
 # pull_request_review runs the pull request's own workflow version in the
 # untrusted merge-ref context and fork and Dependabot pulls receive no secrets
-# at all. See .github/maintainer-check/README.md and TDR-031.
+# at all. See .github/maintainer-check/README.md and TDR-035.
 
 on:
   workflow_run:
