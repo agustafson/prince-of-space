@@ -286,6 +286,6 @@ Use it as the primary source of *why* design choices exist.
 ### TDR-032: Narrow wraps multi-item lists
 
 - **Status:** Proposed
-- **Decision:** In `NARROW`, wrap method chains with at least two dotted calls and method arguments, formal parameters and array initializers containing two or more items even when they fit on one line. Empty and single-item lists continue to use the normal width check.
+- **Decision:** In `NARROW`, wrap method chains with at least two dotted calls and method arguments, formal parameters and array initializers containing two or more items even when they fit on one line. Empty and single-item lists continue to use the normal width check. The TDR-021 trailing-lambda layout continues to keep preceding arguments and the lambda header inline.
 - **Rationale:** Make `NARROW` a more vertical layout for lists while keeping ordinary single-argument calls compact.
 - **Consequences:** Existing users of `NARROW` will see output changes. Other list constructs retain their existing fit checks.
