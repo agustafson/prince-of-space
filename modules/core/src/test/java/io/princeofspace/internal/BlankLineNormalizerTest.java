@@ -1,6 +1,10 @@
 package io.princeofspace.internal;
 
+import io.princeofspace.Formatter;
+import io.princeofspace.model.FormatterConfig;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -156,5 +160,49 @@ class BlankLineNormalizerTest {
                 + "case String x when !x.isEmpty() -> \"\"\"\n\\\"\"\"\n\n\nend\n\"\"\";\n"
                 + "default -> \"\\u0000\";\n}; }\n}\n";
         assertThat(BlankLineNormalizer.normalize(input)).isEqualTo(input);
+    }
+
+    @Test
+    void blockCommentBlanks_preservedWhileStructuralBlanksAreRemoved() {
+        String comment = "/* {\n\n}\na\n\n\nb\n*/";
+        String input = "class T {\n\n" + comment + "\n\n\nvoid m() {\n\n}\n\n}";
+        assertThat(BlankLineNormalizer.normalize(input))
+                .isEqualTo("class T {\n" + comment + "\n\nvoid m() {\n}\n}");
+    }
+
+    @Test
+    void javadocBlanks_preservedAtEndOfSource() {
+        String comment = "/**\nparagraph\n\n\nnext paragraph\n*/";
+        assertThat(BlankLineNormalizer.normalize("class T {}\n\n\n" + comment))
+                .isEqualTo("class T {}\n\n" + comment);
+    }
+
+    @Test
+    void carriageReturns_preserveLiteralBlanksAndNormaliseStructuralBlanks() {
+        String literal = "\"\"\"\r{\r\r}\ra\r\r\rb\r\"\"\"";
+        String input = "class T {\r\rString s = " + literal + ";\r\r\rvoid m() {\r\r}\r\r}";
+        assertThat(BlankLineNormalizer.normalize(input))
+                .isEqualTo("class T {\rString s = " + literal + ";\r\rvoid m() {\r}\r}");
+    }
+
+    @Test
+    void blockCommentBlanks_surviveFormattingAndConvergence() {
+        String comment = "/* {\n\n}\na\n\n\nb\n*/";
+        String input = "class T { void m() { use(1 " + comment + "); } }";
+        assertThat(new Formatter(FormatterConfig.defaults(), true).format(input)).contains(comment);
+        Formatter formatter = new Formatter(FormatterConfig.defaults());
+        String formatted = formatter.format(input);
+        assertThat(formatted).contains(comment);
+        assertThat(formatter.format(formatted)).isEqualTo(formatted);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"/* */\"", "\"/*\"", "\"*/\""})
+    void commentBlanks_preservedAfterQuotedMarkers(String marker) {
+        String comment = "/* first\n\n\nsecond */";
+        String declaration = "String marker = " + marker + ";\n";
+        String input = "class T {\n" + declaration + "\n\n" + comment + "\n\n\nvoid m() {}\n}";
+        assertThat(BlankLineNormalizer.normalize(input))
+                .isEqualTo("class T {\n" + declaration + "\n" + comment + "\n\nvoid m() {}\n}");
     }
 }

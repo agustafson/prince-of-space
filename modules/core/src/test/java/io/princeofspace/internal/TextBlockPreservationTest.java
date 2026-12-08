@@ -11,10 +11,17 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.stream.Stream;
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaFileObject;
+import javax.tools.ToolProvider;
 
-import static io.princeofspace.internal.CompilerAssertions.compileAndInvoke;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SuppressWarnings("PMD.AvoidDuplicateLiterals")
@@ -92,5 +99,27 @@ class TextBlockPreservationTest {
         String formatted = formatter.format(source);
         assertThat(compileAndInvoke(directory.resolve("strict"), formatted)).isEqualTo(expected);
         assertThat(formatter.format(formatted)).isEqualTo(formatted);
+    }
+
+    private static String compileAndInvoke(Path directory, String source)
+            throws IOException, ReflectiveOperationException {
+        Files.createDirectories(directory);
+        Path sourceFile = directory.resolve("EscapeProbe.java");
+        Files.writeString(sourceFile, source, StandardCharsets.UTF_8);
+
+        var compiler = ToolProvider.getSystemJavaCompiler();
+        assertThat(compiler).as("Tests require a JDK compiler").isNotNull();
+        var diagnostics = new DiagnosticCollector<JavaFileObject>();
+        try (var files = compiler.getStandardFileManager(diagnostics, null, StandardCharsets.UTF_8)) {
+            boolean compiled = compiler.getTask(null, files, diagnostics,
+                    List.of("--release", "17", "-proc:none", "-encoding", "UTF-8", "-d", directory.toString()),
+                    null, files.getJavaFileObjects(sourceFile)).call();
+            assertThat(compiled).as("Compiler diagnostics: %s", diagnostics.getDiagnostics()).isTrue();
+        }
+
+        try (var loader = new URLClassLoader(new URL[] {directory.toUri().toURL()},
+                ClassLoader.getPlatformClassLoader())) {
+            return (String) loader.loadClass("EscapeProbe").getMethod("value").invoke(null);
+        }
     }
 }

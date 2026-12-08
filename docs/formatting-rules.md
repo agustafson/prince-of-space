@@ -420,7 +420,7 @@ if (condition) {
 - No more than one consecutive structural blank line (collapse multiples)
 - No blank line after opening brace or before closing brace
 - Preserve single blank lines within method bodies (developer intent)
-- Keep blank lines inside text blocks, including those beside literal braces
+- Keep blank lines inside text blocks and multiline comments, including those beside literal braces
 
 ---
 

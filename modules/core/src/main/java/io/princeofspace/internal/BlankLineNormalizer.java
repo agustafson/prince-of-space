@@ -5,12 +5,15 @@ import com.github.javaparser.Providers;
 import com.github.javaparser.SimpleCharStream;
 import com.github.javaparser.Token;
 
+import java.util.Arrays;
+
 import static com.github.javaparser.GeneratedJavaParserConstants.EOF;
-import static com.github.javaparser.GeneratedJavaParserConstants.GT;
+import static com.github.javaparser.GeneratedJavaParserConstants.JAVADOC_COMMENT;
+import static com.github.javaparser.GeneratedJavaParserConstants.MULTI_LINE_COMMENT;
 import static com.github.javaparser.GeneratedJavaParserConstants.TEXT_BLOCK_LITERAL;
 
 /**
- * Post-processes formatted output to enforce structural blank-line rules outside text blocks:
+ * Post-processes formatted output to enforce structural blank-line rules outside literals and comments:
  *
  * <ol>
  *   <li>No blank line immediately after a line that ends with <code>{</code> (including type bodies).
@@ -30,15 +33,15 @@ final class BlankLineNormalizer {
         // Pre-scan: build an index of line start offsets so we can inspect
         // previous/next non-blank lines without splitting or trimming.
         int len = source.length();
-        // Paired entries: bounds[2*i] = line start, bounds[2*i+1] = exclusive end (before \n).
+        // Paired entries: bounds[2*i] = line start, bounds[2*i+1] = exclusive end (before the line separator).
         int estimatedLines = len / AVG_CHARS_PER_LINE_ESTIMATE + 1;
         int[] lineBounds = new int[estimatedLines * 2];
         int lineCount = 0;
         int pos = 0;
         while (pos <= len) {
-            int nl = source.indexOf('\n', pos);
-            if (nl < 0) {
-                nl = len;
+            int nl = pos;
+            while (nl < len && source.charAt(nl) != '\n' && source.charAt(nl) != '\r') {
+                nl++;
             }
             if (lineCount * 2 >= lineBounds.length) {
                 lineBounds = growLineBounds(lineBounds);
@@ -46,6 +49,9 @@ final class BlankLineNormalizer {
             setLine(lineBounds, lineCount, pos, nl);
             lineCount++;
             pos = nl + 1;
+            if (nl < len && source.charAt(nl) == '\r' && pos < len && source.charAt(pos) == '\n') {
+                pos++;
+            }
             if (nl == len) {
                 break;
             }
@@ -53,7 +59,7 @@ final class BlankLineNormalizer {
 
         // Decide which lines to keep. A line is "blank" when it contains only whitespace.
         boolean[] keep = new boolean[lineCount];
-        keepTextBlockLines(source, lineBounds, keep);
+        keepLiteralAndCommentLines(source, lineBounds, keep);
         // Track last kept non-blank line index for Rule 1 and consecutive-blank checks.
         int lastKeptNonBlank = -1;
         boolean lastKeptWasBlank = false;
@@ -64,59 +70,65 @@ final class BlankLineNormalizer {
                 lastKeptWasBlank = false;
             } else {
                 keep[i] = shouldKeepBlank(
-                        source, lineBounds, keep, lineCount, i, lastKeptNonBlank, lastKeptWasBlank);
+                        source, lineBounds, lineCount, i, lastKeptNonBlank, lastKeptWasBlank);
                 if (keep[i]) {
                     lastKeptWasBlank = true;
                 }
             }
         }
 
-        // Build output — single StringBuilder pass, no intermediate String[] or List.
+        // Retain each kept line's original separator, including CRLF inside text blocks.
         StringBuilder sb = new StringBuilder(len);
-        boolean first = true;
+        int previousLine = -1;
         for (int i = 0; i < lineCount; i++) {
             if (!keep[i]) {
                 continue;
             }
-            if (!first) {
-                sb.append('\n');
+            if (previousLine >= 0) {
+                sb.append(source, lineEnd(lineBounds, previousLine), lineStart(lineBounds, previousLine + 1));
             }
-            first = false;
             sb.append(source, lineStart(lineBounds, i), lineEnd(lineBounds, i));
+            previousLine = i;
         }
         return sb.toString();
     }
 
-    private static void keepTextBlockLines(String source, int[] lineBounds, boolean[] keep) {
-        if (!source.contains("\"\"\"")) {
+    private static void keepLiteralAndCommentLines(String source, int[] lineBounds, boolean[] keep) {
+        if (!source.contains("\"\"\"") && !mayContainBlankCommentLine(source, lineBounds, keep.length)) {
             return;
         }
         GeneratedJavaParserTokenManager lexer =
                 new GeneratedJavaParserTokenManager(new SimpleCharStream(Providers.provider(source)));
-        int offset = 0;
-        int line = 0;
         Token token;
         do {
             token = lexer.getNextToken();
-            for (Token special = token.specialToken; special != null; special = special.specialToken) {
-                offset += special.image.length();
-            }
-            // JavaParser backs up after >>/>>> but retains the overlapping image on each GT token.
-            int end = offset + (token.kind == GT ? 1 : token.image.length());
-            if (token.kind == TEXT_BLOCK_LITERAL) {
-                while (line < keep.length && lineEnd(lineBounds, line) < offset) {
-                    line++;
-                }
-                while (line < keep.length && lineStart(lineBounds, line) < end) {
-                    keep[line] = true;
-                    line++;
+            // JavaParser attaches comments and whitespace to the next regular token, including EOF.
+            for (Token current = token; current != null; current = current.specialToken) {
+                if (current.kind == TEXT_BLOCK_LITERAL
+                        || current.kind == MULTI_LINE_COMMENT
+                        || current.kind == JAVADOC_COMMENT) {
+                    Arrays.fill(keep, current.beginLine - 1, current.endLine, true);
                 }
             }
-            offset = end;
         } while (token.kind != EOF);
-        if (offset != source.length()) {
-            throw new IllegalStateException("Token lengths do not cover printed source");
+    }
+
+    private static boolean mayContainBlankCommentLine(String source, int[] lineBounds, int lineCount) {
+        // Raw markers can overestimate comment ranges; the lexer decides which lines to protect.
+        int line = 0;
+        int start = source.indexOf("/*");
+        while (start >= 0) {
+            int end = source.indexOf("*/", start + 2);
+            int limit = end < 0 ? source.length() : end;
+            while (line < lineCount && lineStart(lineBounds, line) < limit) {
+                if (lineStart(lineBounds, line) > start && isBlankLine(source, lineBounds, line)) {
+                    return true;
+                }
+                line++;
+            }
+            start = end < 0 ? -1 : source.indexOf("/*", end + 2);
         }
+        return false;
     }
 
     private static int lineStart(int[] bounds, int lineIndex) {
@@ -141,7 +153,6 @@ final class BlankLineNormalizer {
     private static boolean shouldKeepBlank(
             String source,
             int[] lineBounds,
-            boolean[] keep,
             int lineCount,
             int blankIndex,
             int lastKeptNonBlank,
@@ -155,7 +166,7 @@ final class BlankLineNormalizer {
         // Find next non-blank line (forward scan from blankIndex+1).
         int nextNonBlank = -1;
         for (int j = blankIndex + 1; j < lineCount; j++) {
-            if (keep[j] || !isBlankLine(source, lineBounds, j)) {
+            if (!isBlankLine(source, lineBounds, j)) {
                 nextNonBlank = j;
                 break;
             }
