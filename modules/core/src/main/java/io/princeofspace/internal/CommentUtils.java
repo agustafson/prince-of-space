@@ -65,6 +65,7 @@ final class CommentUtils {
     private static final DataKey<List<Comment>> SEMICOLON_SUFFIX = new DataKey<>() {};
     private static final DataKey<List<Comment>> STATEMENT_ENDING = new DataKey<>() {};
     private static final DataKey<List<Comment>> CHAIN_DOT_PREFIX = new DataKey<>() {};
+    private static final DataKey<List<Comment>> CHAIN_RECEIVER_TRAILING = new DataKey<>() {};
     private static final DataKey<List<Comment>> CHAIN_DOT_SUFFIX = new DataKey<>() {};
     private static final DataKey<List<Comment>> SELECTOR_PREFIX = new DataKey<>() {};
     private static final DataKey<List<Comment>> SELECTOR_SUFFIX = new DataKey<>() {};
@@ -420,6 +421,10 @@ final class CommentUtils {
 
     /** Assigns opening and trailing comments to the call boundary that prints them. */
     static void normaliseCallCommentOwners(Node root) {
+        for (MethodCallExpr method : root.findAll(MethodCallExpr.class)) {
+            method.getScope().filter(scope -> !(scope instanceof NodeWithArguments<?>))
+                    .ifPresent(scope -> normaliseReceiverDotComments(root, method, scope));
+        }
         for (Node owner : root.findAll(Node.class, node -> node instanceof NodeWithArguments<?>)) {
             NodeWithArguments<?> call = (NodeWithArguments<?>) owner;
             if (owner instanceof MethodCallExpr method) {
@@ -510,6 +515,44 @@ final class CommentUtils {
             }
         }
         return Optional.empty();
+    }
+
+    private static void normaliseReceiverDotComments(Node root, MethodCallExpr call, Expression scope) {
+        if (scope.getTokenRange().isEmpty()) {
+            return;
+        }
+        JavaToken last = scope.getTokenRange().orElseThrow().getEnd();
+        int line = last.getRange().orElseThrow().end.line;
+        nextCodeToken(last).filter(token -> token.getText().equals("."))
+                .ifPresent(dot -> {
+                    List<Comment> comments = takeTokenGap(root, last, dot,
+                            token -> requiresGapCapture(token, line));
+                    List<Comment> trailing = new ArrayList<>();
+                    List<Comment> leading = new ArrayList<>();
+                    boolean sameLine = true;
+                    for (Comment comment : comments) {
+                        sameLine = sameLine && comment.getBegin().orElseThrow().line == line;
+                        if (sameLine) {
+                            trailing.add(comment);
+                        } else {
+                            leading.add(comment);
+                        }
+                    }
+                    if (!trailing.isEmpty()) {
+                        call.setData(CHAIN_RECEIVER_TRAILING, trailing);
+                    }
+                    if (!leading.isEmpty()) {
+                        call.setData(CHAIN_DOT_PREFIX, leading);
+                    }
+                });
+    }
+
+    static boolean hasReceiverDotComments(MethodCallExpr call) {
+        return call.containsData(CHAIN_RECEIVER_TRAILING) || call.containsData(CHAIN_DOT_PREFIX);
+    }
+
+    static List<Comment> takeReceiverTrailingComments(MethodCallExpr call) {
+        return takeCapturedComments(call, CHAIN_RECEIVER_TRAILING);
     }
 
     @SuppressWarnings({IDENTITY_COMPARISON, PMD_IDENTITY_COMPARISON})
@@ -1270,7 +1313,7 @@ final class CommentUtils {
             return true;
         }
         for (MethodCallExpr mc : calls) {
-            if (mc.containsData(CHAIN_DOT_PREFIX) || mc.containsData(CHAIN_DOT_SUFFIX)
+            if (hasReceiverDotComments(mc) || mc.containsData(CHAIN_DOT_SUFFIX)
                     || mc.getName().containsData(SELECTOR_PREFIX) || mc.getName().containsData(SELECTOR_SUFFIX)
                     || hasAnyLineOrBlockComment(mc) || hasAnyLineOrBlockComment(mc.getName())) {
                 return true;

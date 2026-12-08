@@ -211,6 +211,11 @@ record LayoutContext(FormatterConfig fmt, SourcePrinter printer, PrincePrettyPri
         visitor.printOperatorComments(CommentUtils.takeSelectorSuffix(name), name.getEnd().orElseThrow());
     }
 
+    boolean printReceiverTrailingComments(MethodCallExpr call) {
+        return visitor.printOperatorComments(CommentUtils.takeReceiverTrailingComments(call),
+                call.getScope().orElseThrow().getEnd().orElseThrow(), false, " ");
+    }
+
     void printChainDot(MethodCallExpr call) {
         for (Comment comment : CommentUtils.takeChainDotPrefix(call)) {
             printComment(Optional.of(comment), null);

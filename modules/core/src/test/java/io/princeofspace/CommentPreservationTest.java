@@ -19,6 +19,68 @@ class CommentPreservationTest {
 
     @ParameterizedTest
     @EnumSource(WrapStyle.class)
+    void receiverTrailingCommentsStayOnTheirOriginalLines(WrapStyle style) {
+        String input = """
+                class T {
+                    void f() {
+                        final Person person = Person //
+                            .builder().firstName("John").lastName("Doe").driverLicense(DriverLicense //
+                            .builder().id("id").build())
+                            .build();
+                        Object x = this // explanation
+                            .foo();
+                        Object y = obj.field // label
+                            // standalone
+                            .first().last();
+                        Object z = super // superclass
+                            .foo();
+                        Object a = value /* detail */ // explanation
+                            .foo();
+                        Object b = value
+                            // standalone only
+                            .foo();
+                    }
+                }
+                """;
+        String expected = """
+                class T {
+                    void f() {
+                        final Person person = Person //
+                            .builder()
+                            .firstName("John")
+                            .lastName("Doe")
+                            .driverLicense(DriverLicense //
+                                .builder()
+                                .id("id")
+                                .build())
+                            .build();
+                        Object x = this // explanation
+                            .foo();
+                        Object y = obj.field // label
+                            // standalone
+                            .first()
+                            .last();
+                        Object z = super // superclass
+                            .foo();
+                        Object a = value /* detail */ // explanation
+                            .foo();
+                        Object b = value
+                            // standalone only
+                            .foo();
+                    }
+                }
+                """;
+        FormatterConfig config = FormatterConfig.builder().wrapStyle(style).build();
+        String singlePass = new Formatter(config, true).format(input);
+        assertThat(singlePass).isEqualTo(expected);
+        Formatter formatter = new Formatter(config);
+        assertThat(formatter.format(input)).isEqualTo(expected);
+        assertThat(formatter.format(expected)).isEqualTo(expected);
+        assertThatCode(() -> StaticJavaParser.parse(expected)).doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest
+    @EnumSource(WrapStyle.class)
     void inlineBlockCommentsInEmptyCalls_stayInsideParentheses(WrapStyle style) {
         FormatterConfig config = FormatterConfig.builder().wrapStyle(style).build();
         String input = """
