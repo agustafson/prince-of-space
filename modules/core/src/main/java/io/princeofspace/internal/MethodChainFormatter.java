@@ -12,6 +12,7 @@ import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.NameExpr;
 import com.github.javaparser.ast.expr.SuperExpr;
 import com.github.javaparser.ast.expr.ThisExpr;
+import io.princeofspace.model.WrapStyle;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -81,7 +82,8 @@ final class MethodChainFormatter {
             return;
         }
         Expression base = baseOpt.get();
-        boolean wrap = mustWrapChain(base, calls)
+        boolean wrap = (ctx.config().wrapStyle() == WrapStyle.NARROW && calls.size() > SINGLE_ITEM_COUNT)
+                || mustWrapChain(base, calls)
                 || shouldWrapLambdaHeavyChain(base, calls)
                 || CommentUtils.chainHasLineOrBlockComments(base, calls);
         if (!wrap) {
