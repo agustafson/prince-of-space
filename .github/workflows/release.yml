@@ -463,8 +463,9 @@ jobs:
           fi
           # README Quick Start must show the version just published to Central, not the next -SNAPSHOT.
           sed -i 's/^readmeMavenCoordinatesVersion=.*/readmeMavenCoordinatesVersion='"${RELEASE_VERSION}"'/' gradle.properties
-          # syncReadmeVersions is normally skipped when CI=true; align README Quick Start with gradle.properties.
-          RUN_README_SYNC=true ./gradlew syncReadmeVersions --no-daemon
+          # syncReadmeVersions is normally skipped when CI=true; align README Quick Start with gradle.properties
+          # and normalize generated Markdown (e.g. CHANGELOG.md from Nyx) so spotlessMarkdownCheck passes.
+          RUN_README_SYNC=true ./gradlew syncReadmeVersions :spotlessMarkdownApply --no-daemon
           git add gradle.properties CHANGELOG.md README.md
           if git diff --cached --quiet; then
             echo "No staged changelog/snapshot/readme changes; skipping bump commit."
