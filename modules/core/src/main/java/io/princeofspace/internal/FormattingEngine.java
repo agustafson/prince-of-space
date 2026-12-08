@@ -2,11 +2,8 @@ package io.princeofspace.internal;
 
 import com.github.javaparser.JavaParser;
 import com.github.javaparser.ParseResult;
-import com.github.javaparser.ParseStart;
 import com.github.javaparser.ParserConfiguration;
 import com.github.javaparser.Problem;
-import com.github.javaparser.Providers;
-import com.github.javaparser.UnicodeEscapeProcessingProvider;
 import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.body.Parameter;
 import com.github.javaparser.ast.comments.Comment;
@@ -21,6 +18,7 @@ import io.princeofspace.model.FormatterConfig;
 
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -199,23 +197,32 @@ public final class FormattingEngine {
     private FormatResult singlePassFormat(String sourceCode) {
         long t0 = System.nanoTime();
         String shebang = sourceCode.startsWith("#!") ? sourceCode.lines().findFirst().orElseThrow() : "";
-        // Retain the line terminator so parser diagnostics keep their original line numbers.
-        String javaSource = sourceCode.substring(shebang.length());
+        // Mask the opaque header so parser positions and raw Unicode escape offsets still refer to the original source.
+        String javaSource = shebang.isEmpty() ? sourceCode
+                : " ".repeat(shebang.length()) + sourceCode.substring(shebang.length());
 
         // Decode before parsing: JavaParser's Unicode processor remaps node positions without comments.
-        ParseResult<CompilationUnit> result = javaSource.contains("\\u")
-                ? parser.parse(ParseStart.COMPILATION_UNIT,
-                        new UnicodeEscapeProcessingProvider(Providers.provider(javaSource)))
-                : parser.parse(javaSource);
+        UnicodeEscapes.DecodedSource decoded;
+        try {
+            decoded = UnicodeEscapes.decode(javaSource);
+        } catch (UnicodeEscapes.InvalidEscapeException invalid) {
+            if (BenchDiagnostics.isEnabled()) {
+                BenchDiagnostics.recordSinglePassPhases(System.nanoTime() - t0, 0, 0);
+            }
+            return new FormatResult.ParseFailure(List.of(invalid.getMessage()));
+        }
+        ParseResult<CompilationUnit> result = parser.parse(decoded.source());
         long tAfterParse = System.nanoTime();
         if (!result.isSuccessful() && supportsLambdaVar) {
             removeSpuriousLambdaVarProblems(result);
         }
-        if (!result.isSuccessful()) {
+        var ambiguity = result.getResult().flatMap(CompilationUnit::getTokenRange).flatMap(decoded::ambiguityProblem);
+        if (!result.isSuccessful() || ambiguity.isPresent()) {
             if (BenchDiagnostics.isEnabled()) {
                 BenchDiagnostics.recordSinglePassPhases(tAfterParse - t0, 0, 0);
             }
-            List<String> problems = result.getProblems().stream().map(Problem::toString).toList();
+            List<String> problems = new ArrayList<>(result.getProblems().stream().map(Problem::toString).toList());
+            ambiguity.ifPresent(problems::add);
             return new FormatResult.ParseFailure(problems);
         }
         FormatResult formatted = result.getResult()

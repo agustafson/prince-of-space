@@ -1164,20 +1164,13 @@ public class FormatterShowcase
      * Scenario 84 Javadoc: an escaped NUL stays printable: {@code \u0000}
      */
     private int scenario84JavadocEscapedNul;
-    /*
-     *
-     * Asterisk-only lines remain in block comments.
-     *
-     *
-     */
-    private String scenario84QuotedCommentOpener = "/*";
-    /*/ Scenario 84 block comment: surrogate escape stays escaped: \uD801 and NUL \u0000
-
-       Whitespace-only lines follow the blank-line rules. */
+    /* Scenario 84 block comment: surrogate escape stays escaped: \uD801 and NUL \u0000; legacy star *\u005C\u005Cu002A/ stays inside */
     private int scenario84BlockCommentEscapes;
     // Scenario 84 line comment: NUL \u0000 and low surrogate \uDC01 stay escaped
     private int scenario84LineCommentEscapes;
     // Scenario 85: Escaped string literals are measured at escaped width and wrap without splitting an escape
+    private static final String SCENARIO85_LITERAL_ESCAPE = "\\n";
+    private static final String SCENARIO85_INSERTED_ESCAPE = "\uD800\u005C\u005C\uDC00";
     private static final String[] SCENARIO85_TERMINAL_COLORS = {
             "\u001B[31m",
             "\u001B[32m",
@@ -1263,6 +1256,19 @@ public class FormatterShowcase
                 .trim())
             .trim();
     }
+
+    // Scenario 88: Blank lines in block comments after quoted comment markers
+    /*
+     *
+     * Asterisk-only lines remain in block comments.
+     *
+     *
+     */
+    private String scenario88QuotedCommentOpener = "/*";
+    /*/ The real comment opener overlaps the raw closer found after the quoted marker.
+
+       Whitespace-only lines follow the blank-line rules. */
+    private int scenario88BlockCommentWhitespace;
 
     // Placeholder methods
     private void validate(String locale) {

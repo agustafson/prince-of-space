@@ -655,7 +655,17 @@ final class StringLiteralFormatter {
                     case '\n' -> escaped.append("\\n");
                     case '\f' -> escaped.append("\\f");
                     case '\r' -> escaped.append("\\r");
-                    default -> escaped.append("\\u").append(UPPERCASE_HEX.toHexDigits(ch));
+                    default -> {
+                        // javac's surrogate lookahead can reinterpret raw backslashes before an inserted Unicode escape.
+                        int start = escaped.length();
+                        while (start > 0 && escaped.charAt(start - 1) == '\\') {
+                            start--;
+                        }
+                        int backslashes = escaped.length() - start;
+                        escaped.setLength(start);
+                        escaped.append("\\u005C".repeat(backslashes));
+                        escaped.append("\\u").append(UPPERCASE_HEX.toHexDigits(ch));
+                    }
                 }
             } else if (escaped != null) {
                 escaped.append(ch);
