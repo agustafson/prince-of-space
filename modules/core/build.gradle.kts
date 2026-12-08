@@ -1,9 +1,12 @@
+import io.princeofspace.gradle.LEGACY_GROUP
+import io.princeofspace.gradle.ReleaseArtifact
+import io.princeofspace.gradle.describe
+
 plugins {
     `java-library`
     alias(libs.plugins.spotbugs)
     alias(libs.plugins.test.logger)
-    `maven-publish`
-    signing
+    id("prince-of-space.publishing")
 }
 
 base {
@@ -11,8 +14,7 @@ base {
 }
 
 dependencies {
-    api(libs.jspecify)
-    api(libs.slf4j.api)
+    api(libs.bundles.prince.core.api)
     implementation(libs.javaparser.core)
 
     testImplementation(platform(libs.junit.bom))
@@ -133,42 +135,13 @@ spotbugs {
 publishing {
     publications {
         create<MavenPublication>("maven") {
-            // groupId/version come from project (root subprojects convention). Only artifactId
-            // defaults to project.name ("core"); override so it matches archivesName / README.
-            artifactId = "prince-of-space-core"
+            groupId = LEGACY_GROUP
+            describe(ReleaseArtifact.CORE)
             from(components["java"])
-            pom {
-                name.set("prince-of-space-core")
-                description.set("Deterministic Java source formatter (core library)")
-                url.set("https://github.com/agustafson/prince-of-space")
-                licenses {
-                    license {
-                        name.set("The Apache License, Version 2.0")
-                        url.set("http://www.apache.org/licenses/LICENSE-2.0.txt")
-                    }
-                }
-                developers {
-                    developer {
-                        id.set("prince-of-space")
-                        name.set("prince-of-space contributors")
-                    }
-                }
-                scm {
-                    connection.set("scm:git:git://github.com/agustafson/prince-of-space.git")
-                    developerConnection.set("scm:git:ssh://git@github.com:prince-of-space/prince-of-space.git")
-                    url.set("https://github.com/agustafson/prince-of-space")
-                }
-            }
         }
     }
 }
 
-signing {
-    val key = providers.environmentVariable("GPG_PRIVATE_KEY").orNull
-    val pass = providers.environmentVariable("GPG_PASSPHRASE").orNull
-    if (!key.isNullOrBlank() && !pass.isNullOrBlank()) {
-        useInMemoryPgpKeys(key, pass)
-    }
-    isRequired = !key.isNullOrBlank()
-    sign(publishing.publications["maven"])
+configurations.named("releaseBinaryElements") {
+    outgoing.artifact(tasks.jar)
 }

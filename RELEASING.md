@@ -12,14 +12,17 @@ a human or agent can understand, verify, and if necessary recover from any step.
 ### 1. Register a Sonatype Central Portal account
 
 Go to <https://central.sonatype.com> and sign in with your GitHub account (`agustafson`).
-Register the namespace `io.github.agustafson.princeofspace`:
 
-- **Namespace:** `io.github.agustafson.princeofspace`
-- **Verification:** Sonatype creates a temporary GitHub repository under your personal
-  account; you verify by confirming the repo exists.
+Ensure publishing access
 
-After verification, generate a **User Token** (account → Generate User Token). Store
-the token — it is the value for `SONATYPE_CENTRAL_TOKEN`.
+* to the legacy `io.github.agustafson.princeofspace` namespace
+* and to `io.github.space-format` (actual group `io.github.space-format.prince-of-space`)
+
+Follow the Central Portal instructions for the GitHub verification repository.
+Set `SONATYPE_CENTRAL_TOKEN` to a bearer token authorised for the legacy namespace
+and `SONATYPE_CENTRAL_SPACE_FORMAT_TOKEN` to one authorised for `io.github.space-format`.
+If the same token grants publishing access to both namespaces, use its value for both
+GitHub Actions secrets.
 
 ### 3. Generate a GPG signing key
 
@@ -66,14 +69,19 @@ after publishing.
 
 In GitHub: **Settings → Secrets and variables → Actions → New repository secret**
 
-| Secret name            | Value                                          |
-|------------------------|------------------------------------------------|
-| `SONATYPE_CENTRAL_TOKEN` | Bearer token from central.sonatype.com       |
-| `GPG_PRIVATE_KEY`      | Armored GPG private key (`--armor --export-secret-keys`) |
-| `GPG_PASSPHRASE`       | Passphrase for the GPG key                    |
-| `GH_ACTIONS_PUSH_TOKEN` (recommended) | Fine-grained PAT with **Contents: Read and write** on this repo. Used for checkout, pushing the post-release chore commit that bumps `gradle.properties` / README / `CHANGELOG.md`, and for `gh release`. If unset, the default `GITHUB_TOKEN` is used and **branch protection may block the push** — add the PAT or allow Actions to bypass protection. |
+| Secret name                           | Value                                                                    |
+| ------------------------------------- | ------------------------------------------------------------------------ |
+| `SONATYPE_CENTRAL_TOKEN`              | Central Portal bearer token for `io.github.agustafson.princeofspace`     |
+| `SONATYPE_CENTRAL_SPACE_FORMAT_TOKEN` | Central Portal bearer token for `io.github.space-format.prince-of-space` |
+| `GPG_PRIVATE_KEY`                     | Armored GPG private key (`--armor --export-secret-keys`)                 |
+| `GPG_PASSPHRASE`                      | Passphrase for the GPG key                                               |
+| `GH_ACTIONS_PUSH_TOKEN` (recommended) | Fine-grained PAT with **Contents: Read and write** for release and push. |
 
-Paste the token **without a trailing newline** (some editors add one). A stray newline can make `gh` fail against the GraphQL API with `invalid header field value for "Authorization"`; the release workflow strips CR/LF defensively.
+The workflow uses `GITHUB_TOKEN` when `GH_ACTIONS_PUSH_TOKEN` is unset.
+
+> [!TIP]
+> Paste the token **without a trailing newline** (some editors add one). A stray newline can make `gh` fail against
+> the GraphQL API with `invalid header field value for "Authorization"`; the release workflow strips CR/LF defensively.
 
 ### 5. Create the `release` GitHub Actions environment
 
@@ -161,13 +169,15 @@ when you need to ship without conventional commits or to correct a mistake.
 2. Check **"Dry run"**
 3. Click **Run workflow**
 
-The workflow will infer the version, run the same **tests and builds** as a full release
-(including the CLI shadow JAR, IntelliJ plugin distribution, and VS Code `.vsix`), extract
-the **release notes** from `CHANGELOG.md` for the inferred version, and print them in the
-job log (collapsible **“Release notes …”** group). It will **not** upload to Sonatype, publish
-to Maven Central, push a git tag, create a GitHub Release, or push the post-release snapshot
-commit. Check the logs for the version, notes, and any packaging failures before running a
-full release.
+The workflow
+* infers the version, builds and verifies both signed Central ZIPs,
+* builds the CLI shadow JAR,
+* IntelliJ plugin distribution and VS Code `.vsix`,
+* and prints the extracted release notes.
+
+The dry run ends after local verification. The Maven publication CI job
+also verifies signatures with a temporary key, resolves both groups through the root
+Gradle build and Maven, and runs the staged formatters on Java 17.
 
 ### Full release
 
@@ -178,11 +188,14 @@ full release.
 The workflow will:
 1. Infer the next version from git tags + conventional commits (see below)
 2. Run the full test suite
-3. Build and GPG-sign all artifacts (`core`, `spotless`, `core-bundled`, `cli`) into the local staging directory
+3. Build and GPG-sign both groups into the local staging directory. The `centralBundles` task
+   creates the following bundles in `build/central`
+   * `central-legacy.zip`
+   * `central-space-format.zip`
 4. Build downloadable assets: CLI shadow JAR, IntelliJ plugin ZIP, VS Code `.vsix` (VS Code `package.json` version is set in CI to match the release). **This runs before any Sonatype upload** so a failed IDE or VS Code build does not leave Maven Central already published without matching release assets.
-5. Bundle artifacts and upload to Sonatype Central Portal
-6. Poll until the bundle is **VALIDATED** (checksums, signatures, POM requirements)
-7. Publish the deployment (artifacts available on Maven Central within ~15 minutes)
+5. Verify both bundles and upload each with the token for its namespace.
+6. Wait for both deployments to reach `VALIDATED`, then request publication for each.
+7. Wait for both deployments to reach `PUBLISHED`.
 8. Push a `vX.Y.Z` git tag, create a GitHub Release using Nyx-generated release notes, and attach those three files
 9. Commit Nyx-generated `CHANGELOG.md` updates, bump `gradle.properties` `version=` to the next patch `-SNAPSHOT`, set **`readmeMavenCoordinatesVersion=`** to the version just shipped to Central, run `syncReadmeVersions`, and push (best-effort; warns on branch protection)
 
@@ -234,14 +247,18 @@ a bugfix → `fix` or `feat`. Mis-labeling work blurs the changelog and understa
 
 ## What is published to Maven Central
 
-Four artifacts are published under `io.github.agustafson.princeofspace`:
+Each group publishes the same four artifact IDs and release version.
+* The legacy group `io.github.agustafson.princeofspace` ships classes in `io.princeofspace`.
+* The new group `io.github.space-format.prince-of-space` ships classes in `io.github.spaceformat.princeofspace`.
 
-| Artifact ID | Description |
-|-------------|-------------|
-| `prince-of-space-core` | Core library (normal POM; JavaParser + SLF4J as transitive deps) |
-| `prince-of-space-spotless` | Spotless `FormatterStep` integration |
-| `prince-of-space-bundled` | Shaded fat JAR with no transitive deps |
-| `prince-of-space-cli` | Shaded fat JAR with a CLI entrypoint (`java -jar ... --stdin`); same jar is also attached to GitHub Releases |
+| Artifact ID                | Description                                                                 |
+| -------------------------- | --------------------------------------------------------------------------- |
+| `prince-of-space-core`     | Core library with transitive dependencies                                   |
+| `prince-of-space-spotless` | Spotless `FormatterStep` integration that depends on core in the same group |
+| `prince-of-space-bundled`  | Shaded JAR with no transitive dependencies                                  |
+| `prince-of-space-cli`      | Self-contained CLI for `java -jar ... --stdin`.                             |
+
+GitHub Releases attach the legacy CLI JAR.
 
 Each artifact ships with a `-sources.jar`, `-javadoc.jar`, `.pom`, and `.asc` signature,
 satisfying Maven Central requirements.
@@ -255,10 +272,9 @@ The IntelliJ plugin is published separately to the JetBrains Marketplace
 
 ### Inference fails or equals the last tag (`0.1.0` again, or “nothing new to release”)
 
-1. **Confirm the release tag exists on GitHub:** e.g. `v0.1.0` on the commit you meant to
-   ship. If the workflow failed **before** “Tag and push”, you may have published to
-   Central without creating the tag — create it once:
-   `git tag v0.1.0 <commit-sha> && git push origin v0.1.0`
+1. **Check the release tag on GitHub.** If the workflow stopped before tagging, retry
+   from the same commit with the original `release_version`. The workflow verifies
+   both Maven groups before pushing the tag.
 2. **Ensure CI sees tags:** the release workflow uses `actions/checkout` with
    `fetch-tags: true` and full history.
 3. **Ensure there are commits after that tag** with **conventional messages** (`fix:`, `feat:`,
@@ -275,10 +291,11 @@ Check the deployment status at <https://central.sonatype.com/publishing/deployme
 Common causes: missing signatures, malformed POM, missing sources/javadoc. Fix the
 root cause, then re-run the workflow.
 
-If all errors are `already exists` for the same `groupId:artifactId:version`, a previous
-run likely published successfully and failed later in the workflow. The release workflow
-detects this duplicate-only case and continues (skipping re-publish) so tagging/GitHub
-Release can complete.
+On retry, the workflow checks whether Central serves both the POM and JAR for each
+Maven coordinate in both groups at the requested version. It skips publishing a group
+once all four coordinates are present. If Central serves only some of the expected
+files for a group, inspect the deployment IDs from the previous run and wait for
+publication to finish before retrying with the same `release_version`.
 
 The release workflow is retry-safe for post-publish steps: it skips tag creation/push if
 `vX.Y.Z` already exists, updates an existing GitHub Release by re-uploading assets

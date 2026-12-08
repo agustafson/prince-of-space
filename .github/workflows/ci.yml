@@ -40,6 +40,35 @@ jobs:
       - name: Build and test
         run: ./gradlew build --no-daemon
 
+  publication:
+    name: Maven publication
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_VERSION: 0.0.0-ci
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Stage, sign, and verify both Central bundles
+        run: |
+          export GNUPGHOME="$RUNNER_TEMP/central-bundle-keyring"
+          install -d -m 700 "$GNUPGHOME"
+          export GPG_PASSPHRASE=temporary-ci-key
+          gpg --batch --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" \
+            --quick-generate-key 'Prince of Space CI' rsa2048 sign 1d
+          export GPG_PRIVATE_KEY="$(gpg --batch --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" \
+            --armor --export-secret-keys 'Prince of Space CI')"
+          ./gradlew centralBundles -Pversion="$RELEASE_VERSION" -PrequireReleaseSigning=true
+          unset GPG_PRIVATE_KEY GPG_PASSPHRASE
+          ./gradlew verifyCentralBundles -Pversion="$RELEASE_VERSION" -PsmokeCentralBundles=true
+
   vscode-extension:
     # Packages the VS Code extension with @vscode/vsce, which validates the
     # @types/vscode <= engines.vscode invariant that the Release workflow relies on.

@@ -1,8 +1,11 @@
+import io.princeofspace.gradle.LEGACY_GROUP
+import io.princeofspace.gradle.ReleaseArtifact
+import io.princeofspace.gradle.describe
+
 plugins {
     `java-library`
     alias(libs.plugins.shadow)
-    `maven-publish`
-    signing
+    id("prince-of-space.publishing")
 }
 
 dependencies {
@@ -41,57 +44,16 @@ tasks.named<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("shadowJ
 publishing {
     publications {
         create<MavenPublication>("maven") {
-            // groupId/version from project; artifactId would default to "core-bundled".
-            artifactId = "prince-of-space-bundled"
+            groupId = LEGACY_GROUP
+            describe(ReleaseArtifact.BUNDLED)
             artifact(tasks.shadowJar)
             artifact(tasks.named("sourcesJar"))
             artifact(tasks.named("javadocJar"))
-            pom {
-                name.set("prince-of-space-bundled")
-                description.set("Shaded prince-of-space with no transitive dependencies")
-                url.set("https://github.com/agustafson/prince-of-space")
-                licenses {
-                    license {
-                        name.set("The Apache License, Version 2.0")
-                        url.set("http://www.apache.org/licenses/LICENSE-2.0.txt")
-                    }
-                }
-                developers {
-                    developer {
-                        id.set("prince-of-space")
-                        name.set("prince-of-space contributors")
-                    }
-                }
-                scm {
-                    connection.set("scm:git:git://github.com/agustafson/prince-of-space.git")
-                    developerConnection.set("scm:git:ssh://git@github.com:prince-of-space/prince-of-space.git")
-                    url.set("https://github.com/agustafson/prince-of-space")
-                }
-                // Use XmlProvider.asElement() (W3C DOM), not Groovy Node — avoids Node/NodeList quirks.
-                withXml {
-                    val projectEl = asElement()
-                    val dependencyBlocks = projectEl.getElementsByTagName("dependencies")
-                    for (i in 0 until dependencyBlocks.length) {
-                        val block = dependencyBlocks.item(i)
-                        if (block is org.w3c.dom.Element) {
-                            while (block.hasChildNodes()) {
-                                block.removeChild(block.firstChild)
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
 }
 
-signing {
-    val key = providers.environmentVariable("GPG_PRIVATE_KEY").orNull
-    val pass = providers.environmentVariable("GPG_PASSPHRASE").orNull
-    if (!key.isNullOrBlank() && !pass.isNullOrBlank()) {
-        useInMemoryPgpKeys(key, pass)
-    }
-    isRequired = !key.isNullOrBlank()
-    sign(publishing.publications["maven"])
+configurations.named("releaseBinaryElements") {
+    outgoing.artifact(tasks.shadowJar)
 }
 

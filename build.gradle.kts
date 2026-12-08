@@ -1,9 +1,14 @@
 import java.io.File
 import java.nio.charset.StandardCharsets
 
+import io.princeofspace.gradle.LEGACY_GROUP
+import io.princeofspace.gradle.PublishCentralBundles
+import io.princeofspace.gradle.ReleaseArtifact
 import io.princeofspace.gradle.SpringBenchmarkReadmeInsert
+import io.princeofspace.gradle.VerifyCentralBundles
 
 import net.ltgt.gradle.errorprone.CheckSeverity
+import org.gradle.api.attributes.java.TargetJvmVersion
 import org.gradle.api.tasks.testing.Test
 import net.ltgt.gradle.errorprone.errorprone
 
@@ -72,18 +77,89 @@ subprojects {
                     .get()
         }
     }
+}
 
-    // Publish all Maven artifacts to a single staging directory so the release workflow
-    // can bundle them into a ZIP for Sonatype Central Portal upload.
-    pluginManager.withPlugin("maven-publish") {
-        configure<PublishingExtension> {
-            repositories {
-                maven {
-                    name = "staging"
-                    url = uri(rootProject.layout.buildDirectory.dir("staging-deploy"))
-                }
+val releaseVersion = version.toString()
+val releaseGroup = group.toString()
+val releaseProjects = ReleaseArtifact.entries.map { it.module } + "distribution"
+val stagingRepository = layout.buildDirectory.dir("staging-deploy")
+val centralBundleDirectory = layout.buildDirectory.dir("central")
+val centralZipTasks = listOf("legacy" to LEGACY_GROUP, "space-format" to releaseGroup).map { (name, mavenGroup) ->
+    val groupPath = mavenGroup.replace('.', '/')
+    tasks.register<Zip>("${name}CentralBundle") {
+        archiveFileName.set("central-$name.zip")
+        destinationDirectory.set(centralBundleDirectory)
+        from(stagingRepository) {
+            include("$groupPath/*/$releaseVersion/**")
+        }
+        dependsOn(releaseProjects.map { ":$it:publishAllPublicationsToStagingRepository" })
+    }
+}
+tasks.register("centralBundles") {
+    group = "publishing"
+    description = "Stage the Maven publications and assemble both Central Portal bundles."
+    dependsOn(centralZipTasks)
+}
+
+val verifyCentralBundles = tasks.register<VerifyCentralBundles>("verifyCentralBundles") {
+    group = "publishing"
+    description = "Verify both staged Central Portal bundles."
+    legacyBundle.set(centralBundleDirectory.map { it.file("central-legacy.zip") })
+    spaceFormatBundle.set(centralBundleDirectory.map { it.file("central-space-format.zip") })
+    releaseVersion.set(project.version.toString())
+}
+
+tasks.register<PublishCentralBundles>("publishCentralBundles") {
+    group = "publishing"
+    description = "Publish both bundles to Maven Central."
+    legacyBundle.set(centralBundleDirectory.map { it.file("central-legacy.zip") })
+    spaceFormatBundle.set(centralBundleDirectory.map { it.file("central-space-format.zip") })
+    releaseVersion.set(project.version.toString())
+}
+
+if (providers.gradleProperty("smokeCentralBundles").orNull == "true") {
+    apply(plugin = "java-base")
+    repositories {
+        mavenCentral()
+        exclusiveContent {
+            forRepository { maven { url = uri(stagingRepository) } }
+            filter {
+                includeGroup(LEGACY_GROUP)
+                includeGroup(releaseGroup)
             }
         }
+    }
+    fun stagedRuntime(mavenGroup: String) = configurations.detachedConfiguration(
+        dependencies.create("$mavenGroup:${ReleaseArtifact.SPOTLESS.id}:$releaseVersion"),
+    ).apply {
+        attributes {
+            attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+            attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR))
+            attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 17)
+        }
+    }
+
+    val sample = layout.buildDirectory.file("central/spotless-smoke/Example.java")
+    val prepareSample = tasks.register("prepareCentralSpotlessSample") {
+        outputs.file(sample)
+        doLast {
+            val file = sample.get().asFile
+            file.parentFile.mkdirs()
+            file.writeText("class Example { int x=1; }\n")
+        }
+    }
+    spotless {
+        java {
+            target(files(sample).builtBy(prepareSample))
+            princeOfSpace(releaseVersion)
+        }
+    }
+    verifyCentralBundles.configure {
+        dependsOn("spotlessJavaApply")
+        legacyRuntime.from(stagedRuntime(LEGACY_GROUP))
+        spaceFormatRuntime.from(stagedRuntime(releaseGroup))
+        spotlessSample.set(sample)
     }
 }
 
@@ -181,6 +257,7 @@ tasks.register("syncReadmeVersions") {
     // Snapshot at configuration time so doLast does not capture Project (configuration cache).
     val readmeCoordsVersion =
         providers.gradleProperty("readmeMavenCoordinatesVersion").orElse(version.toString())
+    val coordinateGroups = "(?:${Regex.escape(LEGACY_GROUP)}|${Regex.escape(project.group.toString())})"
     onlyIf {
         val ci = System.getenv("CI") == "true"
         val allowInCi = System.getenv("RUN_README_SYNC") == "true"
@@ -189,12 +266,11 @@ tasks.register("syncReadmeVersions") {
     doLast {
         val v = readmeCoordsVersion.get()
         var text = readmeFile.readText(StandardCharsets.UTF_8)
-        val coord =
-            Regex("(io\\.github\\.agustafson\\.princeofspace:prince-of-space-[a-z-]+:)([^\\s`\"]+)")
+        val coord = Regex("($coordinateGroups:prince-of-space-[a-z-]+:)([^\\s`\"]+)")
         text = coord.replace(text) { mr -> "${mr.groupValues[1]}$v" }
         val mavenXmlCoord =
             Regex(
-                "(<groupId>io\\.github\\.agustafson\\.princeofspace</groupId>\\s*<artifactId>prince-of-space-[a-z-]+</artifactId>\\s*<version>)([^<]+)(</version>)",
+                "(<groupId>$coordinateGroups</groupId>\\s*<artifactId>prince-of-space-[a-z-]+</artifactId>\\s*<version>)([^<]+)(</version>)",
                 setOf(RegexOption.MULTILINE),
             )
         text = mavenXmlCoord.replace(text) { mr -> "${mr.groupValues[1]}$v${mr.groupValues[3]}" }

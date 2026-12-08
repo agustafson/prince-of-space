@@ -1,7 +1,10 @@
+import io.princeofspace.gradle.LEGACY_GROUP
+import io.princeofspace.gradle.ReleaseArtifact
+import io.princeofspace.gradle.describe
+
 plugins {
     `java-library`
-    `maven-publish`
-    signing
+    id("prince-of-space.publishing")
 }
 
 base {
@@ -52,41 +55,13 @@ tasks.check {
 publishing {
     publications {
         create<MavenPublication>("maven") {
-            // groupId/version from project; artifactId would default to "spotless".
-            artifactId = "prince-of-space-spotless"
+            groupId = LEGACY_GROUP
+            describe(ReleaseArtifact.SPOTLESS)
             from(components["java"])
-            pom {
-                name.set("prince-of-space-spotless")
-                description.set("Spotless FormatterStep integration for prince-of-space")
-                url.set("https://github.com/agustafson/prince-of-space")
-                licenses {
-                    license {
-                        name.set("The Apache License, Version 2.0")
-                        url.set("http://www.apache.org/licenses/LICENSE-2.0.txt")
-                    }
-                }
-                developers {
-                    developer {
-                        id.set("prince-of-space")
-                        name.set("prince-of-space contributors")
-                    }
-                }
-                scm {
-                    connection.set("scm:git:git://github.com/agustafson/prince-of-space.git")
-                    developerConnection.set("scm:git:ssh://git@github.com:prince-of-space/prince-of-space.git")
-                    url.set("https://github.com/agustafson/prince-of-space")
-                }
-            }
         }
     }
 }
 
-signing {
-    val key = providers.environmentVariable("GPG_PRIVATE_KEY").orNull
-    val pass = providers.environmentVariable("GPG_PASSPHRASE").orNull
-    if (!key.isNullOrBlank() && !pass.isNullOrBlank()) {
-        useInMemoryPgpKeys(key, pass)
-    }
-    isRequired = !key.isNullOrBlank()
-    sign(publishing.publications["maven"])
+configurations.named("releaseBinaryElements") {
+    outgoing.artifact(tasks.jar)
 }
