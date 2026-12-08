@@ -13,11 +13,11 @@ Prince of Space uses `FormatterConfig.defaults()` (line length **120**, wrap **B
 
 | Formatter | Avg ms / file | Failures |
 |-----------|-----------------|----------|
-| Prince of Space (strict, fixed-point) | 9.99 | 0 |
-| Prince of Space (fast, single pass) | 4.34 | 0 |
-| Google Java Format (AOSP) | 3.37 | 0 |
-| Palantir Java Format (AOSP) | 3.13 | 0 |
-| Eclipse JDT (Spotless default) | 2.51 | 0 |
+| Prince of Space (strict, fixed-point) | 7.24 | 0 |
+| Prince of Space (fast, single pass) | 3.18 | 0 |
+| Google Java Format (AOSP) | 2.44 | 0 |
+| Palantir Java Format (AOSP) | 2.31 | 0 |
+| Eclipse JDT (Spotless default) | 1.68 | 0 |
 
 ## Tool versions
 
