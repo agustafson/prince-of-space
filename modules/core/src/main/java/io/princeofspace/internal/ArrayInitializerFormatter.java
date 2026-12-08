@@ -51,7 +51,8 @@ final class ArrayInitializerFormatter {
             // multi-line whenever any value carries a leading line/block comment.
             boolean hasInteriorComment =
                     hasOrphanComments || anyValueHasLeadingLineOrBlockComment(n.getValues());
-            boolean multi = arrayFlat > fmt.lineLength() || hasInteriorComment;
+            boolean multi = arrayFlat > fmt.lineLength() || hasInteriorComment
+                    || (fmt.wrapStyle() == WrapStyle.NARROW && n.getValues().size() > 1);
             // Nested initializers align elements under the inner `{` column (openBraceColumn +
             // continuation indent); top-level arrays use normal continuation indent — clearer columns for 2D+ literals.
             if (multi) {

@@ -6,6 +6,7 @@ import com.github.javaparser.ast.expr.EnclosedExpr;
 import com.github.javaparser.ast.expr.Expression;
 import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.StringLiteralExpr;
+import io.princeofspace.model.IndentStyle;
 import io.princeofspace.model.WrapStyle;
 
 import java.util.ArrayDeque;
@@ -61,7 +62,10 @@ final class BinaryExprFormatter {
             for (Expression p : parts) {
                 flat += WidthMeasurer.flatWidth(p, ctx.config()) + LOGICAL_OPERATOR_WITH_SPACES_WIDTH;
             }
-            if (!CommentUtils.anyOperandHasLeadingLineOrBlockComment(parts)
+            boolean forceLogicalWrap = ctx.config().wrapStyle() == WrapStyle.NARROW
+                    && (n.getOperator() == BinaryExpr.Operator.AND || n.getOperator() == BinaryExpr.Operator.OR);
+            if (!forceLogicalWrap
+                    && !CommentUtils.anyOperandHasLeadingLineOrBlockComment(parts)
                     && !CommentUtils.anyOperandHasTrailingLineOrBlockComment(parts)
                     && parts.stream().noneMatch(CommentUtils::operatorSuffixBreaksLine)
                     && flat <= ctx.config().lineLength()) {
@@ -77,6 +81,7 @@ final class BinaryExprFormatter {
             }
             String os = n.getOperator().asString();
             if (ctx.config().wrapStyle() == WrapStyle.BALANCED || ctx.config().wrapStyle() == WrapStyle.NARROW) {
+                int continuationStart = forceLogicalWrap ? ctx.visitor().continuationLineStartColumn() : -1;
                 boolean prevTrailing = printOperandWithTrailingCommentChainCont(parts.get(0), arg);
                 for (int i = 1; i < parts.size(); i++) {
                     boolean interOperandComment = CommentUtils.hasCommentBetweenNodes(parts.get(i - 1), parts.get(i));
@@ -88,6 +93,16 @@ final class BinaryExprFormatter {
                             ctx.println();
                         }
                         ctx.printCont();
+                        if (continuationStart >= 0) {
+                            int targetColumn = continuationStart + ctx.config().continuationIndentSize();
+                            if (ctx.config().indentStyle() == IndentStyle.TABS) {
+                                ctx.print("");
+                                ctx.print("\t".repeat(Math.max(0, targetColumn - ctx.column())));
+                            } else {
+                                ctx.padToColumn(targetColumn);
+                            }
+                            ctx.visitor().markContinuationLineStartColumn(ctx.column());
+                        }
                         ctx.print(os);
                         ctx.print(" ");
                         prevTrailing = printOperandWithTrailingCommentChainCont(parts.get(i), arg);

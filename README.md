@@ -240,7 +240,7 @@ doSomething(name, age,
         active, extraParam);
 ```
 
-**`narrow`** — If any wrapping is needed, put every element on its own line immediately.
+**`narrow`** — Wrap multi-call method chains and put multi-item arguments, parameters and array initializers on separate lines. Other wrapped constructs put each element on its own line.
 
 ```java
 doSomething(

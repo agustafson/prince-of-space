@@ -12,6 +12,8 @@ import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.NameExpr;
 import com.github.javaparser.ast.expr.SuperExpr;
 import com.github.javaparser.ast.expr.ThisExpr;
+import io.princeofspace.model.IndentStyle;
+import io.princeofspace.model.WrapStyle;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -81,7 +83,8 @@ final class MethodChainFormatter {
             return;
         }
         Expression base = baseOpt.get();
-        boolean wrap = mustWrapChain(base, calls)
+        boolean wrap = (ctx.config().wrapStyle() == WrapStyle.NARROW && calls.size() > SINGLE_ITEM_COUNT)
+                || mustWrapChain(base, calls)
                 || shouldWrapLambdaHeavyChain(base, calls)
                 || CommentUtils.chainHasLineOrBlockComments(base, calls);
         if (!wrap) {
@@ -213,14 +216,34 @@ final class MethodChainFormatter {
             return;
         }
 
+        boolean tabs = ctx.config().wrapStyle() == WrapStyle.NARROW
+                && ctx.config().indentStyle() == IndentStyle.TABS;
+        int continuation = ctx.config().wrapStyle() == WrapStyle.NARROW
+                ? ctx.visitor().continuationLineStartColumn() : -1;
         ctx.println();
-        ctx.printChainIndent();
+        if (tabs) {
+            ctx.indent();
+            ctx.print("");
+            if (continuation >= 0) {
+                ctx.print("\t".repeat(Math.max(0, continuation + ctx.config().indentSize() - ctx.column())));
+            }
+        } else {
+            if (continuation >= 0) {
+                ctx.padToColumn(continuation + ctx.config().indentSize());
+            } else {
+                ctx.printChainIndent();
+            }
+            ctx.indentWithAlignToSafe(ctx.column());
+        }
         int contCol = ctx.column();
-        ctx.indentWithAlignToSafe(contCol);
         for (int i = 0; i < calls.size(); i++) {
             MethodCallExpr mc = calls.get(i);
             if (i > 0) {
                 ctx.println();
+                if (tabs) {
+                    ctx.print("");
+                    ctx.print("\t".repeat(Math.max(0, contCol - ctx.column())));
+                }
             }
             if (i == calls.size() - 1 && hoistedBaseComment.isPresent()) {
                 ctx.printComment(hoistedBaseComment, arg);

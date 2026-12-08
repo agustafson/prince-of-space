@@ -282,3 +282,10 @@ Use it as the primary source of *why* design choices exist.
 - **Rationale:** JavaParser can mirror a comment onto several nodes or omit an equal-content orphan. Nested printers can then duplicate, lose or move comments. Capture comments by source position before nested printing and remove mirrored owners by identity so each explanation stays beside the code it describes.
 - **Consequences:** This clarifies Rule 10's existing preservation contract. A lone trailing line comment may lead its own statement or declaration when it crosses no other comments. Mixed suffix groups retain their order and association, and comments before a semicolon stay before it. Rule 6 still allows an operand's leading line comment to print before its operator in a wrapped binary expression. Regression tests check first-pass boundaries separately from convergence; existing showroom scenarios cover repeated comments, mixed suffixes and conditional token gaps.
 - **Related docs:** `docs/canonical-formatting-rules.md` (Rules 6, 10), `docs/formatting-rules.md`, `docs/showroom-scenarios.md` (Scenarios 8, 56, 57)
+
+### TDR-032: Narrow wraps multi-item lists
+
+- **Status:** Proposed
+- **Decision:** In `NARROW`, wrap method chains with at least two dotted calls and method arguments, formal parameters and array initializers containing two or more items even when they fit on one line. Logical `&&` and `||` expressions also wrap regardless of line length. Empty and single-item lists continue to use the normal width check. The TDR-021 trailing-lambda layout continues to keep preceding arguments and the lambda header inline.
+- **Rationale:** Make `NARROW` a more vertical layout for lists while keeping ordinary single-argument calls compact.
+- **Consequences:** Existing users of `NARROW` will see output changes. Other list constructs retain their existing fit checks.

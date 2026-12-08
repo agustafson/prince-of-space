@@ -76,7 +76,7 @@ These rules define output shape for Java formatting in `modules/core`.
 
 - `wide`: greedily pack items while respecting width. An item that carries a line comment (`//`) forces a line break after it, since the comment claims the rest of the line.
 - `balanced`: either fully inline if it fits, or one item/operator segment per continuation line.
-- `narrow`: always one item/operator segment per continuation line once in wrapped form.
+- `narrow`: method chains with two or more dotted calls, method arguments, formal parameters and array initializers with two or more items wrap even when they fit; other constructs wrap when needed. Wrapped items occupy separate continuation lines.
 
 **Enum constant lists (explicit exception):** `enum` constant declarations are never collapsed onto a shared line (`{ A, B, C }` on one line never appears; `wrapStyle` does **not** apply greedy packing across constants). Each constant occupies its own line after the enum’s `{` (comma-separated, then `;` when declarations follow). Empty enums remain `enum E { }` compatible with Rule 9 (no blank lines inside empty blocks beyond what the formatter already coalesces). See **TDR-023**.
 
@@ -84,7 +84,7 @@ These rules define output shape for Java formatting in `modules/core`.
 
 ### Rule 6: Wrapped binary/operator chains
 
-- Wrapped binary/logical chains place operators at the start of continuation lines.
+- Wrapped binary/logical chains place operators at the start of continuation lines. In `narrow` mode, logical `&&` and `||` expressions wrap even when they fit.
 - Operator chain wrapping must follow Rule 5.
 
 ### Rule 7: Method chains

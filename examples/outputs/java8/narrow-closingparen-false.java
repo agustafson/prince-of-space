@@ -33,7 +33,11 @@ public class FormatterShowcase
     private final ExecutorService executorService;
     // Scenario 2b: Long field lambda initializer
     private static final java.util.function.Predicate<String> LONG_FIELD_LAMBDA_FILTER =
-            value -> value != null && value.trim().length() > 3 && value.startsWith("prefix");
+            value -> value != null
+                    && value
+                        .trim()
+                        .length() > 3
+                    && value.startsWith("prefix");
 
     // Scenario 3: Constructor with many parameters
     public FormatterShowcase(
@@ -59,18 +63,24 @@ public class FormatterShowcase
             java.util.Comparator<T> comparator,
             boolean removeDuplicates,
             int maxResults) {
-        java.util.stream.Stream<T> stream = input.stream().filter(predicate).sorted(comparator);
+        java.util.stream.Stream<T> stream = input
+            .stream()
+            .filter(predicate)
+            .sorted(comparator);
         if (removeDuplicates) {
             stream = stream.distinct();
         }
-        return stream.limit(maxResults).collect(Collectors.toList());
+        return stream
+            .limit(maxResults)
+            .collect(Collectors.toList());
     }
 
     // Scenario 5: Method chaining with streams
     public List<String> getProcessedItems() {
         return items
             .stream()
-            .filter(item -> item != null && !item.isEmpty())
+            .filter(item -> item != null
+                    && !item.isEmpty())
             .map(String::trim)
             .map(String::toLowerCase)
             .filter(item -> item.length() > 3)
@@ -83,7 +93,9 @@ public class FormatterShowcase
     public String buildQuery() {
         return new StringBuilder()
             .append("SELECT ")
-            .append(String.join(", ", getColumns()))
+            .append(String.join(
+                    ", ",
+                    getColumns()))
             .append(" FROM ")
             .append(getTableName())
             .append(" WHERE ")
@@ -106,22 +118,29 @@ public class FormatterShowcase
             .stream()
             .filter(item -> {
                 String trimmed = item.trim();
-                return !trimmed.isEmpty() && trimmed.length() > 3;
+                return !trimmed.isEmpty()
+                        && trimmed.length() > 3;
             })
             .forEach(item -> System.out.println(item));
 
         CompletableFuture
-            .supplyAsync(() -> {
-                loadData();
-                return processData();
-            }, executorService)
-            .thenApply(result -> transformResult(result, getDefaultOptions()))
+            .supplyAsync(
+                    () -> {
+                        loadData();
+                        return processData();
+                    },
+                    executorService)
+            .thenApply(result -> transformResult(
+                    result,
+                    getDefaultOptions()))
             .thenAccept(finalResult -> {
                 saveResult(finalResult);
                 notifyListeners(finalResult);
             })
             .exceptionally(ex -> {
-                logError("Processing failed", ex);
+                logError(
+                        "Processing failed",
+                        ex);
                 return null;
             });
     }
@@ -129,9 +148,16 @@ public class FormatterShowcase
     // Scenario 8: Ternary expressions
     public String getDisplayName() {
         String shortTernary = items.isEmpty(/* collection */) ? "none" : "some";
-        String longTernary = legacyField != null && !legacyField.isEmpty()
-                ? /* preferred */ legacyField.trim().toUpperCase()
-                : /* fallback */ items.stream().findFirst().orElse("unknown").toUpperCase();
+        String longTernary = legacyField != null
+                && !legacyField.isEmpty()
+                ? /* preferred */ legacyField
+                    .trim()
+                    .toUpperCase()
+                : /* fallback */ items
+                    .stream()
+                    .findFirst()
+                    .orElse("unknown")
+                    .toUpperCase();
         return longTernary;
     }
 
@@ -141,12 +167,18 @@ public class FormatterShowcase
                 && !legacyField.isEmpty()
                 && items != null
                 && !items.isEmpty()
-                && items.stream().allMatch(item -> item != null && !item.isEmpty())
+                && items
+                    .stream()
+                    .allMatch(item -> item != null
+                            && !item.isEmpty())
                 && complexGenericField != null
                 && complexGenericField.size() > 0;
     }
 
-    public void updateTagIndex(int[] tagIdxMultipliers, int[][] tagValues, int i) {
+    public void updateTagIndex(
+            int[] tagIdxMultipliers,
+            int[][] tagValues,
+            int i) {
         // +1 to account for "no value" (omitted tag)
         tagIdxMultipliers[i] = tagIdxMultipliers[i - 1] * (tagValues[i - 1].length + 1);
     }
@@ -181,21 +213,31 @@ public class FormatterShowcase
     public Map<String, List<String>> groupByFirstLetter() {
         return items
             .stream()
-            .filter(item -> item != null && !item.isEmpty())
+            .filter(item -> item != null
+                    && !item.isEmpty())
             .collect(Collectors.groupingBy(
-                    item -> String.valueOf(item.charAt(0)).toUpperCase(),
-                    Collectors.mapping(String::toLowerCase, Collectors.toList())));
+                    item -> String
+                        .valueOf(item.charAt(0))
+                        .toUpperCase(),
+                    Collectors.mapping(
+                            String::toLowerCase,
+                            Collectors.toList())));
     }
 
     // Scenario 12: Try-with-resources
-    public void copyFile(Path source, Path destination) throws IOException {
+    public void copyFile(
+            Path source,
+            Path destination) throws IOException {
         try (FileInputStream input = new FileInputStream(source.toFile());
                 FileOutputStream output = new FileOutputStream(destination.toFile());
                 BufferedInputStream buffered = new BufferedInputStream(input)) {
             byte[] buffer = new byte[8192];
             int bytesRead;
             while ((bytesRead = buffered.read(buffer)) != -1) {
-                output.write(buffer, 0, bytesRead);
+                output.write(
+                        buffer,
+                        0,
+                        bytesRead);
             }
         }
     }
@@ -229,7 +271,11 @@ public class FormatterShowcase
             "very_long_column_name_updated_timestamp_millis",
             "very_long_column_name_external_system_identifier"
     };
-    public static final int[] SMALL_ARRAY = {1, 2, 3};
+    public static final int[] SMALL_ARRAY = {
+            1,
+            2,
+            3
+    };
 
     // Scenario 15: Enum declarations
     enum Priority {
@@ -240,17 +286,33 @@ public class FormatterShowcase
     }
 
     enum HttpStatus {
-        OK(200, "OK"),
-        CREATED(201, "Created"),
-        BAD_REQUEST(400, "Bad Request"),
-        UNAUTHORIZED(401, "Unauthorized"),
-        FORBIDDEN(403, "Forbidden"),
-        NOT_FOUND(404, "Not Found"),
-        INTERNAL_SERVER_ERROR(500, "Internal Server Error");
+        OK(
+                200,
+                "OK"),
+        CREATED(
+                201,
+                "Created"),
+        BAD_REQUEST(
+                400,
+                "Bad Request"),
+        UNAUTHORIZED(
+                401,
+                "Unauthorized"),
+        FORBIDDEN(
+                403,
+                "Forbidden"),
+        NOT_FOUND(
+                404,
+                "Not Found"),
+        INTERNAL_SERVER_ERROR(
+                500,
+                "Internal Server Error");
         private final int code;
         private final String message;
 
-        HttpStatus(int code, String message) {
+        HttpStatus(
+                int code,
+                String message) {
             this.code = code;
             this.message = message;
         }
@@ -310,11 +372,13 @@ public class FormatterShowcase
         boolean validate(T item);
 
         default Validator<T> and(Validator<T> other) {
-            return item -> this.validate(item) && other.validate(item);
+            return item -> this.validate(item)
+                    && other.validate(item);
         }
 
         default Validator<T> or(Validator<T> other) {
-            return item -> this.validate(item) || other.validate(item);
+            return item -> this.validate(item)
+                    || other.validate(item);
         }
 
         static <T> Validator<T> alwaysTrue() {
@@ -327,7 +391,10 @@ public class FormatterShowcase
         int sum = 0;
         for (
                 int i = 0, j = 0;
-                i < items.size() && j < items.size() && legacyField != null && legacyField.length() > 0;
+                i < items.size()
+                        && j < items.size()
+                        && legacyField != null
+                        && legacyField.length() > 0;
                 i++, j++) {
             sum += i + j;
         }
@@ -350,7 +417,11 @@ public class FormatterShowcase
         while (i < items.size()
                 && legacyField != null
                 && !legacyField.isEmpty()
-                && items.stream().skip(i).findFirst().isPresent()
+                && items
+                    .stream()
+                    .skip(i)
+                    .findFirst()
+                    .isPresent()
                 && complexGenericField != null) {
             i++;
         }
@@ -368,7 +439,10 @@ public class FormatterShowcase
 
     // Scenario 35: Lambda as last argument (non-chain call)
     public void sortWithComparator() {
-        java.util.Collections.sort(items, (String a, String b) -> {
+        java.util.Collections.sort(items, (
+                                                  String a,
+                                                  String b
+                                          ) -> {
             return a.compareToIgnoreCase(b);
         });
     }
@@ -382,7 +456,10 @@ public class FormatterShowcase
     }
 
     // Scenario 36: Constructor chaining with long argument list
-    public FormatterShowcase(String legacyFieldOnly, List<String> itemsOnly, boolean validate) {
+    public FormatterShowcase(
+            String legacyFieldOnly,
+            List<String> itemsOnly,
+            boolean validate) {
         this(
                 legacyFieldOnly,
                 itemsOnly,
@@ -395,24 +472,33 @@ public class FormatterShowcase
     // Scenario 37: Multi-catch
     public void multiCatch() {
         try {
-            copyFile(java.nio.file.Paths.get("a"), java.nio.file.Paths.get("b"));
+            copyFile(
+                    java.nio.file.Paths.get("a"),
+                    java.nio.file.Paths.get("b"));
         } catch (
                 java.io.IOException
                         | java.lang.IllegalStateException
                         | java.lang.IllegalArgumentException
                         | java.lang.UnsupportedOperationException e) {
-            logError("multi-catch", e);
+            logError(
+                    "multi-catch",
+                    e);
         }
     }
 
     // Scenario 38: Nested ternary
-    public String nestedTernary(int a, int b, int c) {
+    public String nestedTernary(
+            int a,
+            int b,
+            int c) {
         return a > 0 ? (b > 0 ? (c > 0 ? "all-positive" : "ab-only") : "a-only") : "non-positive-a";
     }
 
     // Scenario 39: Long assert message
     public void longAssert() {
-        assert legacyField != null && items != null && !items.isEmpty() : 
+        assert legacyField != null
+                && items != null
+                && !items.isEmpty() : 
                 "legacyField and items must be populated before calling longAssert in production systems "
                 + "with strict validation rules enabled";
     }
@@ -421,14 +507,22 @@ public class FormatterShowcase
     public void longExceptionMessage() {
         throw new IllegalStateException(("Component scan for configuration class [%s] could not be used with "
                 + "conditions in REGISTER_BEAN phase: %s")
-            .formatted(legacyField, items));
+                    .formatted(
+                            legacyField,
+                            items));
     }
 
     // Scenario 39c: Text block with formatted arguments
-    public void textBlockFormattedMessage(String a, String b, String c) {
+    public void textBlockFormattedMessage(
+            String a,
+            String b,
+            String c) {
         throw new IllegalStateException(("Package-private method [%s] declared in class [%s] cannot be advised by "
                 + "CGLIB-proxied handler class [%s], because it is effectively private.")
-            .formatted(a, b, c));
+                    .formatted(
+                            a,
+                            b,
+                            c));
     }
 
     // Scenario 39d: Long JSON literal with escaped quotes
@@ -448,7 +542,9 @@ public class FormatterShowcase
     public java.util.Comparator<String> anonymousComparator() {
         return new java.util.Comparator<String>() {
             @Override
-            public int compare(String o1, String o2) {
+            public int compare(
+                    String o1,
+                    String o2) {
                 return o1.length() - o2.length();
             }
         };
@@ -472,7 +568,8 @@ public class FormatterShowcase
     public String longReturnExpression() {
         return items
             .stream()
-            .filter(item -> item != null && !item.isEmpty())
+            .filter(item -> item != null
+                    && !item.isEmpty())
             .map(String::trim)
             .sorted()
             .findFirst()
@@ -491,12 +588,18 @@ public class FormatterShowcase
                 (
                         java.util.Map.Entry<String, java.util.List<Optional<CompletableFuture<String>>>> left,
                         java.util.Map.Entry<String, java.util.List<Optional<CompletableFuture<String>>>> right
-                ) -> left.getKey().compareTo(right.getKey());
-        cmp.apply(null, null);
+                ) -> left
+                    .getKey()
+                    .compareTo(right.getKey());
+        cmp.apply(
+                null,
+                null);
     }
 
     // Scenario 45: Wrapped non-chain call with block lambda argument
-    public void transformMethodsWithBlockLambda(java.util.List actualMethods, java.util.Set forcePublic) {
+    public void transformMethodsWithBlockLambda(
+            java.util.List actualMethods,
+            java.util.Set forcePublic) {
         java.util.List methods = CollectionUtils.transform(actualMethods, value -> {
             java.lang.reflect.Method method = (java.lang.reflect.Method) value;
             int modifiers = Constants.ACC_FINAL
@@ -507,7 +610,9 @@ public class FormatterShowcase
             if (forcePublic.contains(MethodWrapper.create(method))) {
                 modifiers = (modifiers & ~Constants.ACC_PROTECTED) | Constants.ACC_PUBLIC;
             }
-            return ReflectUtils.getMethodInfo(method, modifiers);
+            return ReflectUtils.getMethodInfo(
+                    method,
+                    modifiers);
         });
     }
 
@@ -521,7 +626,9 @@ public class FormatterShowcase
     // Scenario 47: Break after '=' while keeping RHS on one continuation line
     public void initializerBreakAfterEqualsSingleLineRhs() {
         java.util.function.Function<java.util.Map<String, Integer>, Integer> longNamedMapper =
-                map -> map.getOrDefault("ab", 0);
+                map -> map.getOrDefault(
+                        "ab",
+                        0);
         System.out.println(longNamedMapper.apply(java.util.Collections.<String, Integer>emptyMap()));
     }
 
@@ -558,20 +665,38 @@ public class FormatterShowcase
                 .filter(part -> !part.isEmpty())
                 .map(part -> part
                     .toLowerCase()
-                    .replace("_", "")
-                    .replace(".", "")
-                    .substring(0, Math.min(part.length(), 12)))
+                    .replace(
+                            "_",
+                            "")
+                    .replace(
+                            ".",
+                            "")
+                    .substring(
+                            0,
+                            Math.min(
+                                    part.length(),
+                                    12)))
                 .collect(Collectors.joining("-")))
             .map(s -> Arrays
                 .stream(s.split(":"))
-                .map(segment -> segment.trim().toLowerCase())
+                .map(segment -> segment
+                    .trim()
+                    .toLowerCase())
                 .collect(Collectors.joining(":")))
-            .anyMatch(s -> s.contains(query.toLowerCase().trim())
+            .anyMatch(s -> s.contains(query
+                        .toLowerCase()
+                        .trim())
                     && s
                         .chars()
                         .mapToObj(c -> String.valueOf((char) c))
                         .collect(Collectors.joining())
-                        .startsWith(query.substring(0, Math.min(query.length(), 3)).toLowerCase()));
+                        .startsWith(query
+                            .substring(
+                                    0,
+                                    Math.min(
+                                            query.length(),
+                                            3))
+                            .toLowerCase()));
     }
 
     // Scenario 50: Nested lambda call should avoid dangling ')' before ';'
@@ -595,7 +720,11 @@ public class FormatterShowcase
     }
 
     static final class VeryLongArgumentCarrierForAlignmentRegression {
-        VeryLongArgumentCarrierForAlignmentRegression(String a, String b, String c, String d) {
+        VeryLongArgumentCarrierForAlignmentRegression(
+                String a,
+                String b,
+                String c,
+                String d) {
         }
     }
 
@@ -629,7 +758,9 @@ public class FormatterShowcase
         );
     }
 
-    public String scenario56DistinctLineCommentsOnCallAndArgument(String value, String suffix) {
+    public String scenario56DistinctLineCommentsOnCallAndArgument(
+            String value,
+            String suffix) {
         return value
             // This comment describes the concat call.
             .concat(
@@ -638,7 +769,9 @@ public class FormatterShowcase
             .trim();
     }
 
-    public String scenario56DistinctBlockCommentsOnCallAndArgument(String value, String suffix) {
+    public String scenario56DistinctBlockCommentsOnCallAndArgument(
+            String value,
+            String suffix) {
         return value
             /* This comment describes the concat call. */
             .concat(
@@ -647,7 +780,9 @@ public class FormatterShowcase
             .trim();
     }
 
-    public String scenario56TrailingLineCommentAfterSoleArgument(String value, String suffix) {
+    public String scenario56TrailingLineCommentAfterSoleArgument(
+            String value,
+            String suffix) {
         return value
             .concat(suffix
             // This comment follows the sole argument.
@@ -655,12 +790,18 @@ public class FormatterShowcase
             .trim();
     }
 
-    public String scenario56TrailingBlockCommentAfterSoleArgument(String value, String suffix) {
-        return value.concat(suffix /* This comment follows the sole argument. */).trim();
+    public String scenario56TrailingBlockCommentAfterSoleArgument(
+            String value,
+            String suffix) {
+        return value
+            .concat(suffix /* This comment follows the sole argument. */)
+            .trim();
     }
 
     public long scenario56InlineCommentsInEmptyCalls() {
-        return items.stream(/* All items. */).count(/* Count items. */);
+        return items
+            .stream(/* All items. */)
+            .count(/* Count items. */);
     }
 
     public String scenario56InlineCommentsBetweenTokens() {
@@ -672,7 +813,11 @@ public class FormatterShowcase
                 "resource") /* combined */; /* result */ // Keep this result suffix after the semicolon.
     }
 
-    private String mergeSymbolicScenario56Arguments(String alpha, String bravo, String charlie, String delta) {
+    private String mergeSymbolicScenario56Arguments(
+            String alpha,
+            String bravo,
+            String charlie,
+            String delta) {
         return alpha + bravo + charlie + delta;
     }
 
@@ -695,7 +840,12 @@ public class FormatterShowcase
             "showroom-scenario57-descriptor-charlie-symbolic-handle" /* descriptor */
             // Closing-array comment remains inside the annotation value
     }) /* shelf */
-    @SuppressWarnings({"deprecation", "unchecked", "rawtypes", "unused"}) // Warning categories.
+    @SuppressWarnings({
+            "deprecation",
+            "unchecked",
+            "rawtypes",
+            "unused"
+    }) // Warning categories.
     public void scenario57AnnotatedMethodWithBuckets() {
     }
 
@@ -743,7 +893,8 @@ public class FormatterShowcase
 
         @Override
         public boolean test(Scenario59PipelineStage candidate) {
-            return candidate != null && candidate.ordinal() >= ordinal();
+            return candidate != null
+                    && candidate.ordinal() >= ordinal();
         }
 
         @Override
@@ -756,8 +907,12 @@ public class FormatterShowcase
         }
 
         @Override
-        public int compare(Scenario59PipelineStage lhs, Scenario59PipelineStage rhs) {
-            return Integer.compare(lhs.ordinal(), rhs.ordinal());
+        public int compare(
+                Scenario59PipelineStage lhs,
+                Scenario59PipelineStage rhs) {
+            return Integer.compare(
+                    lhs.ordinal(),
+                    rhs.ordinal());
         }
     }
 
@@ -801,27 +956,41 @@ public class FormatterShowcase
             .thenComparingInt(String::hashCode);
         return items
             .parallelStream()
-            .<String>map(Function.<String, String>identity().andThen(String::trim))
-            .filter(s -> s != null && !s.trim().isEmpty())
+            .<String>map(Function
+                .<String, String>identity()
+                .andThen(String::trim))
+            .filter(s -> s != null
+                    && !s
+                        .trim()
+                        .isEmpty())
             .collect(java.util.stream.Collectors.<String, java.util.TreeSet<String>>toCollection(() -> new java.util.TreeSet<>(
                     comparatorForScenario61ExtraLongSymbolicTail)));
     }
 
     // Scenario 62: Chained instanceof guards with explicit casts (pattern-matching overload appears on Java 17+ trees)
-    public boolean scenario62InstanceofCastBooleanChain(Object maybeText, Number maybeCardinality) {
+    public boolean scenario62InstanceofCastBooleanChain(
+            Object maybeText,
+            Number maybeCardinality) {
         return maybeText instanceof String
                 && maybeCardinality instanceof Integer
                 && legacyField != null
                 && ((String) maybeText).startsWith("showroom-scenario62-prefix-extra-long-symbolic-handle")
                 && ((Integer) maybeCardinality).intValue() > ((String) maybeText).length()
-                && ((String) maybeText).regionMatches(0, legacyField, 0, Math.min(legacyField.length(), 9));
+                && ((String) maybeText).regionMatches(
+                        0,
+                        legacyField,
+                        0,
+                        Math.min(
+                                legacyField.length(),
+                                9));
     }
 
     // Scenario 63: Nested lambdas crossing scheduling and per-element iteration
     public void scenario63NestedLambdasFanout() {
         items.forEach(outerLine -> executorService.submit(() -> items
             .stream()
-            .filter(inner -> inner != null && inner.compareTo(outerLine) != 0)
+            .filter(inner -> inner != null
+                    && inner.compareTo(outerLine) != 0)
             .forEach(innerLine -> {
                 Runnable scoped = () -> System.out.println(innerLine + outerLine + showroomScenario63Tail());
                 scoped.run();
@@ -833,7 +1002,9 @@ public class FormatterShowcase
     }
 
     // Scenario 64: Try / catch / finally with commentary between resources and handlers
-    public void scenario64TryCatchFinallyWithComments(Path source, Path destination) throws IOException {
+    public void scenario64TryCatchFinallyWithComments(
+            Path source,
+            Path destination) throws IOException {
         try (
                 // scenario64 head comment anchors the try-with-resources open layout across trees
                 FileInputStream scenario64Input = new FileInputStream(source.toFile());
@@ -845,10 +1016,15 @@ public class FormatterShowcase
             byte[] buffer = new byte[4096];
             int copied;
             while ((copied = scenario64Buffered.read(buffer)) != -1) {
-                scenario64Output.write(buffer, 0, copied);
+                scenario64Output.write(
+                        buffer,
+                        0,
+                        copied);
             }
         } catch (IOException | IllegalStateException e) {
-            logError("scenario64-io-state-extra-long-handle", e);
+            logError(
+                    "scenario64-io-state-extra-long-handle",
+                    e);
         } catch (RuntimeException e) {
             throw e;
         } finally {
@@ -893,19 +1069,19 @@ public class FormatterShowcase
         return prioritizeLegacy
                 ? (legacyField != null
                 ? items
-            .stream()
-            .map(String::trim)
-            .filter(s -> !s.isEmpty())
-            .map(String::toLowerCase)
-            .distinct()
-            .count()
+                    .stream()
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .map(String::toLowerCase)
+                    .distinct()
+                    .count()
                 : 0L)
                 : items
-            .parallelStream()
-            .map(String::trim)
-            .sorted(String.CASE_INSENSITIVE_ORDER.reversed())
-            .mapToLong(String::hashCode)
-            .sum();
+                    .parallelStream()
+                    .map(String::trim)
+                    .sorted(String.CASE_INSENSITIVE_ORDER.reversed())
+                    .mapToLong(String::hashCode)
+                    .sum();
     }
 
     // Scenario 68: Static initializer block with long multi-statement body
@@ -1152,10 +1328,15 @@ public class FormatterShowcase
         }
     }
 
-    private void auditLogSuccessWithMessageScenario54(String message, String extra) {
+    private void auditLogSuccessWithMessageScenario54(
+            String message,
+            String extra) {
     }
 
-    private String i18nGetTextScenario54(String i18nKey, String displayName, String issueKey) {
+    private String i18nGetTextScenario54(
+            String i18nKey,
+            String displayName,
+            String issueKey) {
         return i18nKey + displayName + issueKey;
     }
 
@@ -1171,7 +1352,9 @@ public class FormatterShowcase
             // Keep both explanation lines beside the next call.
             .toLowerCase(java.util.Locale.ROOT)
             // Preserve this separate single-line comment too.
-            .replace(" ", "-");
+            .replace(
+                    " ",
+                    "-");
     }
 
     // Scenario 86: Trailing line comments in array initializers print once, after each row's final value
@@ -1215,7 +1398,9 @@ public class FormatterShowcase
     }
 
     private List<String> getColumns() {
-        return Arrays.asList("id", "name");
+        return Arrays.asList(
+                "id",
+                "name");
     }
 
     private String getTableName() {
@@ -1241,7 +1426,9 @@ public class FormatterShowcase
         return null;
     }
 
-    private Object transformResult(Object r, Object o) {
+    private Object transformResult(
+            Object r,
+            Object o) {
         return r;
     }
 
@@ -1255,16 +1442,24 @@ public class FormatterShowcase
     private void notifyListeners(Object r) {
     }
 
-    private void logError(String msg, Throwable t) {
+    private void logError(
+            String msg,
+            Throwable t) {
     }
 
-    private void saveWithVeryLongMethodNameForAlignmentRegression(String a, String b, String c, String d) {
+    private void saveWithVeryLongMethodNameForAlignmentRegression(
+            String a,
+            String b,
+            String c,
+            String d) {
     }
 
     private void cappedLogNoCustomerData(java.util.function.Consumer<AuditLogger> consumer) {
     }
 
     interface AuditLogger {
-        void warn(String message, Throwable throwable);
+        void warn(
+                String message,
+                Throwable throwable);
     }
 }
