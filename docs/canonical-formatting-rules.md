@@ -89,7 +89,7 @@ These rules define output shape for Java formatting in `modules/core`.
 
 ### Rule 7: Method chains
 
-- A wrapped method chain places each chain segment on its own continuation line with leading `.`.
+- A wrapped method chain places each chain segment on its own continuation line with leading `.`. In `narrow` mode, chains with at least two dotted calls wrap even when they fit.
 - Chain segments are indented by exactly **`indentSize`** (one block-indent unit) relative to the receiver's line, rather than the `2 * indentSize` continuation indent used for delimited list continuations (Rule 3). The leading `.` on every segment provides its own visual delimiter, so a single indent step is sufficient and reduces excess depth in deeply chained code (see TDR-015).
 - When a wrapped method chain appears as an operand of a wrapped binary/logical chain (Rule 6), its segments are indented by one additional `indentSize` past the operator-line indent, so the chain remains visually distinct from the operator that introduces it.
 - Wrapping decisions for chain segments still follow Rule 5 (`wide` / `balanced` / `narrow`).
