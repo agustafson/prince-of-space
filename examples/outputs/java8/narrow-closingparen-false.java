@@ -33,7 +33,9 @@ public class FormatterShowcase
     private final ExecutorService executorService;
     // Scenario 2b: Long field lambda initializer
     private static final java.util.function.Predicate<String> LONG_FIELD_LAMBDA_FILTER =
-            value -> value != null && value.trim().length() > 3 && value.startsWith("prefix");
+            value -> value != null && value
+                .trim()
+                .length() > 3 && value.startsWith("prefix");
 
     // Scenario 3: Constructor with many parameters
     public FormatterShowcase(
@@ -59,11 +61,16 @@ public class FormatterShowcase
             java.util.Comparator<T> comparator,
             boolean removeDuplicates,
             int maxResults) {
-        java.util.stream.Stream<T> stream = input.stream().filter(predicate).sorted(comparator);
+        java.util.stream.Stream<T> stream = input
+            .stream()
+            .filter(predicate)
+            .sorted(comparator);
         if (removeDuplicates) {
             stream = stream.distinct();
         }
-        return stream.limit(maxResults).collect(Collectors.toList());
+        return stream
+            .limit(maxResults)
+            .collect(Collectors.toList());
     }
 
     // Scenario 5: Method chaining with streams
@@ -130,8 +137,14 @@ public class FormatterShowcase
     public String getDisplayName() {
         String shortTernary = items.isEmpty(/* collection */) ? "none" : "some";
         String longTernary = legacyField != null && !legacyField.isEmpty()
-                ? /* preferred */ legacyField.trim().toUpperCase()
-                : /* fallback */ items.stream().findFirst().orElse("unknown").toUpperCase();
+                ? /* preferred */ legacyField
+                    .trim()
+                    .toUpperCase()
+                : /* fallback */ items
+                    .stream()
+                    .findFirst()
+                    .orElse("unknown")
+                    .toUpperCase();
         return longTernary;
     }
 
@@ -141,7 +154,9 @@ public class FormatterShowcase
                 && !legacyField.isEmpty()
                 && items != null
                 && !items.isEmpty()
-                && items.stream().allMatch(item -> item != null && !item.isEmpty())
+                && items
+                    .stream()
+                    .allMatch(item -> item != null && !item.isEmpty())
                 && complexGenericField != null
                 && complexGenericField.size() > 0;
     }
@@ -183,7 +198,9 @@ public class FormatterShowcase
             .stream()
             .filter(item -> item != null && !item.isEmpty())
             .collect(Collectors.groupingBy(
-                    item -> String.valueOf(item.charAt(0)).toUpperCase(),
+                    item -> String
+                        .valueOf(item.charAt(0))
+                        .toUpperCase(),
                     Collectors.mapping(String::toLowerCase, Collectors.toList())));
     }
 
@@ -350,7 +367,11 @@ public class FormatterShowcase
         while (i < items.size()
                 && legacyField != null
                 && !legacyField.isEmpty()
-                && items.stream().skip(i).findFirst().isPresent()
+                && items
+                    .stream()
+                    .skip(i)
+                    .findFirst()
+                    .isPresent()
                 && complexGenericField != null) {
             i++;
         }
@@ -421,14 +442,14 @@ public class FormatterShowcase
     public void longExceptionMessage() {
         throw new IllegalStateException(("Component scan for configuration class [%s] could not be used with "
                 + "conditions in REGISTER_BEAN phase: %s")
-            .formatted(legacyField, items));
+                    .formatted(legacyField, items));
     }
 
     // Scenario 39c: Text block with formatted arguments
     public void textBlockFormattedMessage(String a, String b, String c) {
         throw new IllegalStateException(("Package-private method [%s] declared in class [%s] cannot be advised by "
                 + "CGLIB-proxied handler class [%s], because it is effectively private.")
-            .formatted(a, b, c));
+                    .formatted(a, b, c));
     }
 
     // Scenario 39d: Long JSON literal with escaped quotes
@@ -491,7 +512,9 @@ public class FormatterShowcase
                 (
                         java.util.Map.Entry<String, java.util.List<Optional<CompletableFuture<String>>>> left,
                         java.util.Map.Entry<String, java.util.List<Optional<CompletableFuture<String>>>> right
-                ) -> left.getKey().compareTo(right.getKey());
+                ) -> left
+                    .getKey()
+                    .compareTo(right.getKey());
         cmp.apply(null, null);
     }
 
@@ -564,14 +587,20 @@ public class FormatterShowcase
                 .collect(Collectors.joining("-")))
             .map(s -> Arrays
                 .stream(s.split(":"))
-                .map(segment -> segment.trim().toLowerCase())
+                .map(segment -> segment
+                    .trim()
+                    .toLowerCase())
                 .collect(Collectors.joining(":")))
-            .anyMatch(s -> s.contains(query.toLowerCase().trim())
+            .anyMatch(s -> s.contains(query
+                        .toLowerCase()
+                        .trim())
                     && s
                         .chars()
                         .mapToObj(c -> String.valueOf((char) c))
                         .collect(Collectors.joining())
-                        .startsWith(query.substring(0, Math.min(query.length(), 3)).toLowerCase()));
+                        .startsWith(query
+                            .substring(0, Math.min(query.length(), 3))
+                            .toLowerCase()));
     }
 
     // Scenario 50: Nested lambda call should avoid dangling ')' before ';'
@@ -656,11 +685,15 @@ public class FormatterShowcase
     }
 
     public String scenario56TrailingBlockCommentAfterSoleArgument(String value, String suffix) {
-        return value.concat(suffix /* This comment follows the sole argument. */).trim();
+        return value
+            .concat(suffix /* This comment follows the sole argument. */)
+            .trim();
     }
 
     public long scenario56InlineCommentsInEmptyCalls() {
-        return items.stream(/* All items. */).count(/* Count items. */);
+        return items
+            .stream(/* All items. */)
+            .count(/* Count items. */);
     }
 
     public String scenario56InlineCommentsBetweenTokens() {
@@ -801,8 +834,12 @@ public class FormatterShowcase
             .thenComparingInt(String::hashCode);
         return items
             .parallelStream()
-            .<String>map(Function.<String, String>identity().andThen(String::trim))
-            .filter(s -> s != null && !s.trim().isEmpty())
+            .<String>map(Function
+                .<String, String>identity()
+                .andThen(String::trim))
+            .filter(s -> s != null && !s
+                .trim()
+                .isEmpty())
             .collect(java.util.stream.Collectors.<String, java.util.TreeSet<String>>toCollection(() -> new java.util.TreeSet<>(
                     comparatorForScenario61ExtraLongSymbolicTail)));
     }
@@ -893,19 +930,19 @@ public class FormatterShowcase
         return prioritizeLegacy
                 ? (legacyField != null
                 ? items
-            .stream()
-            .map(String::trim)
-            .filter(s -> !s.isEmpty())
-            .map(String::toLowerCase)
-            .distinct()
-            .count()
+                    .stream()
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .map(String::toLowerCase)
+                    .distinct()
+                    .count()
                 : 0L)
                 : items
-            .parallelStream()
-            .map(String::trim)
-            .sorted(String.CASE_INSENSITIVE_ORDER.reversed())
-            .mapToLong(String::hashCode)
-            .sum();
+                    .parallelStream()
+                    .map(String::trim)
+                    .sorted(String.CASE_INSENSITIVE_ORDER.reversed())
+                    .mapToLong(String::hashCode)
+                    .sum();
     }
 
     // Scenario 68: Static initializer block with long multi-statement body

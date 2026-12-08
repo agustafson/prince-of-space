@@ -35,7 +35,9 @@ public class FormatterShowcase
     private final ExecutorService executorService;
     // Scenario 2b: Long field lambda initializer
     private static final java.util.function.Predicate<String> LONG_FIELD_LAMBDA_FILTER =
-            value -> value != null && value.trim().length() > 3 && value.startsWith("prefix");
+            value -> value != null && value
+                .trim()
+                .length() > 3 && value.startsWith("prefix");
 
     // Scenario 3: Constructor with many parameters
     public FormatterShowcase(
@@ -61,11 +63,16 @@ public class FormatterShowcase
             java.util.Comparator<T> comparator,
             boolean removeDuplicates,
             int maxResults) {
-        var stream = input.stream().filter(predicate).sorted(comparator);
+        var stream = input
+            .stream()
+            .filter(predicate)
+            .sorted(comparator);
         if (removeDuplicates) {
             stream = stream.distinct();
         }
-        return stream.limit(maxResults).collect(Collectors.toList());
+        return stream
+            .limit(maxResults)
+            .collect(Collectors.toList());
     }
 
     // Scenario 5: Method chaining with streams
@@ -132,8 +139,14 @@ public class FormatterShowcase
     public String getDisplayName() {
         var shortTernary = items.isEmpty(/* collection */) ? "none" : "some";
         var longTernary = legacyField != null && !legacyField.isBlank()
-                ? /* preferred */ legacyField.trim().toUpperCase()
-                : /* fallback */ items.stream().findFirst().orElse("unknown").toUpperCase();
+                ? /* preferred */ legacyField
+                    .trim()
+                    .toUpperCase()
+                : /* fallback */ items
+                    .stream()
+                    .findFirst()
+                    .orElse("unknown")
+                    .toUpperCase();
         return longTernary;
     }
 
@@ -143,7 +156,9 @@ public class FormatterShowcase
                 && !legacyField.isBlank()
                 && items != null
                 && !items.isEmpty()
-                && items.stream().allMatch(item -> item != null && !item.isBlank())
+                && items
+                    .stream()
+                    .allMatch(item -> item != null && !item.isBlank())
                 && complexGenericField != null
                 && complexGenericField.size() > 0;
     }
@@ -185,7 +200,9 @@ public class FormatterShowcase
             .stream()
             .filter(item -> item != null && !item.isBlank())
             .collect(Collectors.groupingBy(
-                    item -> String.valueOf(item.charAt(0)).toUpperCase(),
+                    item -> String
+                        .valueOf(item.charAt(0))
+                        .toUpperCase(),
                     Collectors.mapping(String::toLowerCase, Collectors.toList())));
     }
 
@@ -455,7 +472,9 @@ public class FormatterShowcase
             var nameTask = scope.fork(() -> fetchUserName(userId));
             var ordersTask = scope.fork(() -> fetchUserOrders(userId));
             var balanceTask = scope.fork(() -> fetchUserBalance(userId));
-            scope.join().throwIfFailed();
+            scope
+                .join()
+                .throwIfFailed();
             return new LoadedProfile(nameTask.get(), ordersTask.get(), balanceTask.get());
         }
     }
@@ -498,7 +517,11 @@ public class FormatterShowcase
         while (i < items.size()
                 && legacyField != null
                 && !legacyField.isEmpty()
-                && items.stream().skip(i).findFirst().isPresent()
+                && items
+                    .stream()
+                    .skip(i)
+                    .findFirst()
+                    .isPresent()
                 && complexGenericField != null) {
             i++;
         }
@@ -569,7 +592,7 @@ public class FormatterShowcase
     public void longExceptionMessage() {
         throw new IllegalStateException(("Component scan for configuration class [%s] could not be used with "
                 + "conditions in REGISTER_BEAN phase: %s")
-            .formatted(legacyField, items));
+                    .formatted(legacyField, items));
     }
 
     // Scenario 39c: Text block with formatted arguments
@@ -640,7 +663,9 @@ public class FormatterShowcase
                 (
                         java.util.Map.Entry<String, java.util.List<Optional<CompletableFuture<String>>>> left,
                         java.util.Map.Entry<String, java.util.List<Optional<CompletableFuture<String>>>> right
-                ) -> left.getKey().compareTo(right.getKey());
+                ) -> left
+                    .getKey()
+                    .compareTo(right.getKey());
         cmp.apply(null, null);
     }
 
@@ -654,7 +679,10 @@ public class FormatterShowcase
                     && items != null
                     && !items.isEmpty()
                     && s.contains(legacyField)
-                    && s.trim().toLowerCase().startsWith("prefix") -> "string-match";
+                    && s
+                        .trim()
+                        .toLowerCase()
+                        .startsWith("prefix") -> "string-match";
             default -> "other";
         };
     }
@@ -728,14 +756,20 @@ public class FormatterShowcase
                 .collect(Collectors.joining("-")))
             .map(s -> Arrays
                 .stream(s.split(":"))
-                .map(segment -> segment.trim().toLowerCase())
+                .map(segment -> segment
+                    .trim()
+                    .toLowerCase())
                 .collect(Collectors.joining(":")))
-            .anyMatch(s -> s.contains(query.toLowerCase().trim())
+            .anyMatch(s -> s.contains(query
+                        .toLowerCase()
+                        .trim())
                     && s
                         .chars()
                         .mapToObj(c -> String.valueOf((char) c))
                         .collect(Collectors.joining())
-                        .startsWith(query.substring(0, Math.min(query.length(), 3)).toLowerCase()));
+                        .startsWith(query
+                            .substring(0, Math.min(query.length(), 3))
+                            .toLowerCase()));
     }
 
     // Scenario 51: Nested lambda call should avoid dangling ')' before ';'
@@ -820,11 +854,15 @@ public class FormatterShowcase
     }
 
     public String scenario56TrailingBlockCommentAfterSoleArgument(String value, String suffix) {
-        return value.concat(suffix /* This comment follows the sole argument. */).trim();
+        return value
+            .concat(suffix /* This comment follows the sole argument. */)
+            .trim();
     }
 
     public long scenario56InlineCommentsInEmptyCalls() {
-        return items.stream(/* All items. */).count(/* Count items. */);
+        return items
+            .stream(/* All items. */)
+            .count(/* Count items. */);
     }
 
     public String scenario56InlineCommentsBetweenTokens() {
@@ -986,8 +1024,12 @@ public class FormatterShowcase
             .thenComparingInt(String::hashCode);
         return items
             .parallelStream()
-            .<String>map(Function.<String, String>identity().andThen(String::trim))
-            .filter(s -> s != null && !s.trim().isEmpty())
+            .<String>map(Function
+                .<String, String>identity()
+                .andThen(String::trim))
+            .filter(s -> s != null && !s
+                .trim()
+                .isEmpty())
             .collect(java.util.stream.Collectors.<String, java.util.TreeSet<String>>toCollection(() -> new java.util.TreeSet<>(
                     comparatorForScenario61ExtraLongSymbolicTail)));
     }
@@ -1009,7 +1051,9 @@ public class FormatterShowcase
                 && legacyField != null
                 && text.regionMatches(0, legacyField, 0, Math.min(legacyField.length(), 9))
                 && count > text.length()
-                && text.lines().count() >= 1L;
+                && text
+                    .lines()
+                    .count() >= 1L;
     }
 
     // Scenario 63: Nested lambdas crossing scheduling and per-element iteration
@@ -1099,19 +1143,19 @@ public class FormatterShowcase
         return prioritizeLegacy
                 ? (legacyField != null
                 ? items
-            .stream()
-            .map(String::trim)
-            .filter(s -> !s.isEmpty())
-            .map(String::toLowerCase)
-            .distinct()
-            .count()
+                    .stream()
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .map(String::toLowerCase)
+                    .distinct()
+                    .count()
                 : 0L)
                 : items
-            .parallelStream()
-            .map(String::trim)
-            .sorted(String.CASE_INSENSITIVE_ORDER.reversed())
-            .mapToLong(String::hashCode)
-            .sum();
+                    .parallelStream()
+                    .map(String::trim)
+                    .sorted(String.CASE_INSENSITIVE_ORDER.reversed())
+                    .mapToLong(String::hashCode)
+                    .sum();
     }
 
     // Scenario 68: Static initializer block with long multi-statement body

@@ -282,3 +282,12 @@ Use it as the primary source of *why* design choices exist.
 - **Rationale:** JavaParser can mirror a comment onto several nodes or omit an equal-content orphan. Nested printers can then duplicate, lose or move comments. Capture comments by source position before nested printing and remove mirrored owners by identity so each explanation stays beside the code it describes.
 - **Consequences:** This clarifies Rule 10's existing preservation contract. A lone trailing line comment may lead its own statement or declaration when it crosses no other comments. Mixed suffix groups retain their order and association, and comments before a semicolon stay before it. Rule 6 still allows an operand's leading line comment to print before its operator in a wrapped binary expression. Regression tests check first-pass boundaries separately from convergence; existing showroom scenarios cover repeated comments, mixed suffixes and conditional token gaps.
 - **Related docs:** `docs/canonical-formatting-rules.md` (Rules 6, 10), `docs/formatting-rules.md`, `docs/showroom-scenarios.md` (Scenarios 8, 56, 57)
+
+
+### TDR-032: Narrow mode wraps multi-call chains
+
+- **Date:** 2026-12-08
+- **Status:** Proposed
+- **Decision:** In `NARROW`, wrap chains with at least two dotted calls regardless of line length.
+- **Rationale:** Fluent builder chains become easier to scan, including nested builders.
+- **Consequences:** This is a Rule 7 exception to the fit-first policy. Existing `NARROW` output changes.

@@ -438,6 +438,10 @@ final class PrincePrettyPrinterVisitor extends DefaultPrettyPrinterVisitor {
         return wrappedDelimitedListScopeDepth > 0;
     }
 
+    int continuationLineStartColumn() {
+        return continuationLineStartLine == printer.getCursor().line ? continuationLineStartColumn : -1;
+    }
+
     void markContinuationLineStartColumn(int column) {
         continuationLineStartColumn = column;
         continuationLineStartLine = printer.getCursor().line;
@@ -1599,6 +1603,9 @@ final class PrincePrettyPrinterVisitor extends DefaultPrettyPrinterVisitor {
                 argumentListFormatter.printParametersListForLambda(ps, arg, openParenStartColumn);
                 printer.println();
                 ctx.padToColumn(openParenStartColumn);
+                if (fmt.wrapStyle() == WrapStyle.NARROW) {
+                    markContinuationLineStartColumn(ctx.column());
+                }
             } else {
                 for (int i = 0; i < ps.size(); i++) {
                     ps.get(i).accept(this, arg);
