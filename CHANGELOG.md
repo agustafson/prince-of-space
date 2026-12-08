@@ -41,4 +41,3 @@
 * [75f50] Merge pull request #134 from agustafson/test/array-comment-regressions-pr132 (Brice Dutheil)
 
 * [59894] Merge pull request #133 from agustafson/feat/showroom-unicode-escape-scenarios (Brice Dutheil)
-
