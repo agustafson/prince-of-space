@@ -120,6 +120,10 @@ For wrapped argument/parameter-like lists:
 
 ### Rule 10: Comments and annotation safety
 
+- Translate Unicode escapes before tokenisation according to JLS 3.3, including backslash eligibility. Reject malformed eligible escapes, including those in comments.
+- Reject Unicode escapes outside literal content when historical JDK 8/11 comment scanning and modern JLS eligibility differ, including raw backslash runs after block-comment stars. Report the raw source offset as `FormatResult.ParseFailure`, regardless of `javaLanguageLevel`. Escapes inside character, string and text-block content remain eligible for formatting.
+- Reject Unicode-looking text after an isolated high surrogate and a backslash run, including inside literals. This includes raw backslashes before an escape and escaped backslashes before literal `u`. javac's surrogate lookahead can change escape eligibility after printing; report the raw source offset before parsing.
+- Encode every backslash in comment content before literal `u` or an inserted Unicode escape as a Unicode backslash escape. Preserve decoded content across historical and modern compiler scanners, including block-comment openings and internal stars.
 - Preserve comment semantics and placement intent.
 - Emit each source comment once, in source order, on the first pass and after convergence. Preserve distinct comments with identical text. Comments inside argument lists stay at their argument boundary. A lone trailing line comment may lead its own statement or declaration when this does not cross other comments; mixed suffix groups retain their source order and association.
 - Keep single-line block comments beside values and identifiers between their original neighboring tokens. For example, `null /* serviceName */,` labels that value; moving the comment past the comma associates it with the next argument. The same intent applies before a semicolon or identifier.

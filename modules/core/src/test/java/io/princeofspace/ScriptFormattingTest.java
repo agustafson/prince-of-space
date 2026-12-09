@@ -58,9 +58,10 @@ class ScriptFormattingTest {
         assertThat(formatter.format(output)).isEqualTo(output);
     }
 
-    @Test
-    void preservesUnicodeEscapeTextInShebang() {
-        String shebang = SHEBANG + " -Dname=\\u000a";
+    @ParameterizedTest
+    @ValueSource(strings = {"\\u000a", "\\uZZZZ"})
+    void preservesUnicodeEscapeTextInShebang(String unicodeText) {
+        String shebang = SHEBANG + " -Dname=" + unicodeText;
         Formatter formatter = new Formatter(CONFIG);
 
         String output = formatter.format(shebang + "\nclass Hello {}\n");
@@ -77,6 +78,24 @@ class ScriptFormattingTest {
 
         assertThat(output).isEqualTo(SHEBANG + "\nclass Hello {\n    String name = \"A\";\n}\n");
         assertThat(formatter.format(output)).isEqualTo(output);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\n", "\r\n", "\r"})
+    void unicodeFailuresKeepOriginalSourceOffset(String lineEnding) {
+        String header = SHEBANG + " -Dname=\\uZZZZ😀";
+        for (String body : new String[] {
+                "class Hello {} // \\uZZZZ",
+                "class Hello {} // \\u005C\\\\u000A",
+                "class Hello {String name = \"\\uD800\\\\u006e\";}"
+        }) {
+            String input = header + lineEnding + body;
+            for (boolean fastSinglePass : new boolean[] {false, true}) {
+                FormatResult result = new Formatter(CONFIG, fastSinglePass).formatResult(input);
+                assertThat(result).isInstanceOfSatisfying(FormatResult.ParseFailure.class, failure ->
+                        assertThat(failure.message()).contains("source offset " + input.lastIndexOf("\\u")));
+            }
+        }
     }
 
     @ParameterizedTest
