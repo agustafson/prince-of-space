@@ -115,9 +115,8 @@ For wrapped argument/parameter-like lists:
 - Remove blank lines between a leading `#!` header and the Java body.
 - A blank line contains only whitespace. Apply these rules inside ordinary `/* ... */` comments too; lines containing `*` are not blank.
 - Preserve blank lines inside text blocks, including those beside literal braces.
-- Collapse multiple blank lines to at most one.
-- No blank line immediately after an opening brace.
-- No blank line immediately before a closing brace.
+- Outside text blocks, collapse multiple blank lines to at most one.
+- Outside text blocks, remove blank lines immediately after an opening brace or before a closing brace.
 
 ### Rule 10: Comments and annotation safety
 
