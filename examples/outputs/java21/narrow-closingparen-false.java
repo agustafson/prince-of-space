@@ -98,6 +98,9 @@ public class FormatterShowcase
     }
 
     // Scenario 7: Lambda expressions
+    private final java.util.function.Function<String, String> annotatedFieldLambda =
+            (@org.jspecify.annotations.Nullable var value) -> value;
+
     public void processWithCallbacks() {
         items.forEach(item -> System.out.println(item));
 
@@ -127,14 +130,14 @@ public class FormatterShowcase
 
     // Scenario 8: Ternary expressions
     public String getDisplayName() {
-        var shortTernary = items.isEmpty() ? "none" : "some";
+        var shortTernary = items.isEmpty(/* collection */) ? "none" : "some";
         var longTernary = legacyField != null && !legacyField.isBlank()
-                ? legacyField.trim().toUpperCase()
-                : items.stream().findFirst().orElse("unknown").toUpperCase();
+                ? /* preferred */ legacyField.trim().toUpperCase()
+                : /* fallback */ items.stream().findFirst().orElse("unknown").toUpperCase();
         return longTernary;
     }
 
-    // Scenario 9: Binary operator wrapping
+    // Scenario 9: Binary operator wrapping and trailing comments
     public boolean isValid() {
         return legacyField != null
                 && !legacyField.isBlank()
@@ -143,6 +146,11 @@ public class FormatterShowcase
                 && items.stream().allMatch(item -> item != null && !item.isBlank())
                 && complexGenericField != null
                 && complexGenericField.size() > 0;
+    }
+
+    public void updateTagIndex(int[] tagIdxMultipliers, int[][] tagValues, int i) {
+        // +1 to account for "no value" (omitted tag)
+        tagIdxMultipliers[i] = tagIdxMultipliers[i - 1] * (tagValues[i - 1].length + 1);
     }
 
     // Scenario 9b: Boolean operator chain with nested wrapped method chain operand
@@ -191,6 +199,8 @@ public class FormatterShowcase
     }
 
     // Scenario 13: Annotation placement (including JSpecify type-use)
+    @Deprecated
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public @org.jspecify.annotations.Nullable String findItem(String query) {
         return items
             .stream()
@@ -203,6 +213,14 @@ public class FormatterShowcase
     @SuppressWarnings("unchecked")
     public int compareTo(FormatterShowcase other) {
         return this.legacyField.compareTo(other.legacyField);
+    }
+
+    public static @Deprecated String annotationBetweenModifiers() {
+        return "legacy";
+    }
+
+    public @Deprecated String annotationOnFollowingLine() {
+        return legacyField;
     }
 
     // Scenario 14: Array initializers
@@ -386,8 +404,14 @@ public class FormatterShowcase
         return """
                 Report for %s
                 =============
+
+
+                {
+
                 Items: %d
                 Status: %s
+
+                }
                 """
             .formatted(legacyField, items.size(), isValid() ? "valid" : "invalid");
     }
@@ -549,9 +573,9 @@ public class FormatterShowcase
 
     // Scenario 39b: Long string literal in method argument
     public void longExceptionMessage() {
-        throw new IllegalStateException(
-                "Component scan for configuration class [%s] could not be used with "
-                + "conditions in REGISTER_BEAN phase: %s".formatted(legacyField, items));
+        throw new IllegalStateException(("Component scan for configuration class [%s] could not be used with "
+                + "conditions in REGISTER_BEAN phase: %s")
+            .formatted(legacyField, items));
     }
 
     // Scenario 39c: Text block with formatted arguments
@@ -560,6 +584,12 @@ public class FormatterShowcase
                 Package-private method [%s] declared in class [%s] cannot be advised by CGLIB-proxied handler class [%s], because it is effectively private.
                 """
             .formatted(a, b, c));
+    }
+
+    // Scenario 39d: Long JSON literal with escaped quotes
+    public String longEscapedJsonLiteral() {
+        return "{\"string\":\"bar\",\"int\":3,\"long\":3456789123,\"float\":3.142,\"double\":3."
+                + "141592653589793,\"true\":true,\"false\":false,\"null\":null}";
     }
 
     // Scenario 40: Synchronized block
@@ -764,7 +794,52 @@ public class FormatterShowcase
                 "showroom-scenario-56-arg-bravo-long-symbolic-middle",
                 "showroom-scenario-56-arg-charlie-long-symbolic-near-tail",
                 // Trailing-arg comment anchors the delimiter region before closing paren formatting
-                "showroom-scenario-56-arg-delta-long-symbolic-suffix");
+                "showroom-scenario-56-arg-delta-long-symbolic-suffix"
+                // Closing-list comment remains inside the call
+        );
+    }
+
+    public String scenario56DistinctLineCommentsOnCallAndArgument(String value, String suffix) {
+        return value
+            // This comment describes the concat call.
+            .concat(
+                    // This comment describes its argument.
+                    suffix)
+            .trim();
+    }
+
+    public String scenario56DistinctBlockCommentsOnCallAndArgument(String value, String suffix) {
+        return value
+            /* This comment describes the concat call. */
+            .concat(
+                    /* This comment describes its argument. */
+                    suffix)
+            .trim();
+    }
+
+    public String scenario56TrailingLineCommentAfterSoleArgument(String value, String suffix) {
+        return value
+            .concat(suffix
+            // This comment follows the sole argument.
+            )
+            .trim();
+    }
+
+    public String scenario56TrailingBlockCommentAfterSoleArgument(String value, String suffix) {
+        return value.concat(suffix /* This comment follows the sole argument. */).trim();
+    }
+
+    public long scenario56InlineCommentsInEmptyCalls() {
+        return items.stream(/* All items. */).count(/* Count items. */);
+    }
+
+    public String scenario56InlineCommentsBetweenTokens() {
+        String /* domain */ serviceName = null /* use default */;
+        return mergeSymbolicScenario56Arguments(
+                null /* serviceName */,
+                serviceName /* serviceName */,
+                "operation",
+                "resource") /* combined */; /* result */ // Keep this result suffix after the semicolon.
     }
 
     private String mergeSymbolicScenario56Arguments(String alpha, String bravo, String charlie, String delta) {
@@ -786,10 +861,11 @@ public class FormatterShowcase
             /*
              * Annotation array element block commentary must stay anchored when lists wrap across lines.
              */
-            "showroom-scenario57-descriptor-bravo-symbolic-handle",
-            "showroom-scenario57-descriptor-charlie-symbolic-handle"
-    })
-    @SuppressWarnings({"deprecation", "unchecked", "rawtypes", "unused"})
+            "showroom-scenario57-descriptor-bravo-symbolic-handle" /* descriptor */,
+            "showroom-scenario57-descriptor-charlie-symbolic-handle" /* descriptor */
+            // Closing-array comment remains inside the annotation value
+    }) /* shelf */
+    @SuppressWarnings({"deprecation", "unchecked", "rawtypes", "unused"}) // Warning categories.
     public void scenario57AnnotatedMethodWithBuckets() {}
 
     // Scenario 58: Nested array initializers with line and block comments between elements
@@ -807,6 +883,10 @@ public class FormatterShowcase
                      */
                     "showroom-scenario58-r1-c1-extra-long-handle",
                     "showroom-scenario58-r1-c2-extra-long-handle"
+            },
+            {
+                    // This row is intentionally empty.
+                    /* Keep comments inside the empty initializer. */
             }
     };
 
@@ -1306,6 +1386,52 @@ public class FormatterShowcase
         }
     }
 
+    // Scenario 82: Annotation with several long string pairs wraps its pairs before any string literal is split
+    @Generated(
+            value = "com.amazing.super.awesome.CodeGenerator",
+            date = "2026-10-21T02:26:43Z",
+            comments = "I've always wanted to be cool")
+    static class Scenario82GeneratedAnnotationWrap {
+    }
+
+    @SuppressWarnings(
+            value = "this particular suppression token is intentionally long to overflow the line limit when "
+            + "inline now or wrapped")
+    static class Scenario82SinglePairAnnotationWrap {
+    }
+
+    @SuppressWarnings(
+            "this particular suppression token is intentionally long to overflow the line limit when "
+            + "inline now or wrapped")
+    static class Scenario82SingleMemberAnnotationWrap {
+    }
+
+    // Scenario 83: Isolated surrogate code units in char literals are re-emitted as Unicode escapes
+    private char scenario83HighSurrogate = '\uD801';
+    private char scenario83LowSurrogate = '\uDC01';
+    // Scenario 84: Escaped NUL and surrogate escapes in Javadoc, block, and line comments stay printable
+    /**
+     * Scenario 84 Javadoc: an escaped NUL stays printable: {@code \u0000}
+     */
+    private int scenario84JavadocEscapedNul;
+    /* Scenario 84 block comment: surrogate escape stays escaped: \uD801 and NUL \u0000; legacy star *\u005C\u005Cu002A/ stays inside */
+    private int scenario84BlockCommentEscapes;
+    // Scenario 84 line comment: NUL \u0000 and low surrogate \uDC01 stay escaped
+    private int scenario84LineCommentEscapes;
+    // Scenario 85: Escaped string literals are measured at escaped width and wrap without splitting an escape
+    private static final String SCENARIO85_LITERAL_ESCAPE = "\\n";
+    private static final String SCENARIO85_INSERTED_ESCAPE = "\uD800\u005C\u005C\uDC00";
+    private static final String[] SCENARIO85_TERMINAL_COLORS = {
+            "\u001B[31m",
+            "\u001B[32m",
+            "\u001B[33m",
+            "\u001B[34m",
+            "\u001B[35m",
+            "\u001B[36m",
+            "\u001B[37m",
+            "\u001B[0m"
+    };
+
     enum UpdateALItemsConversationExecutionStatusScenario54 {
         SUCCESS;
         String getI18nKeyScenario54() {
@@ -1322,6 +1448,76 @@ public class FormatterShowcase
     private String resultGetNameScenario54() {
         return "name";
     }
+
+    // Scenario 81: Consecutive line comments between fluent method calls
+    public String scenario81ChainWithConsecutiveLineComments(String input) {
+        return input
+            .trim()
+            // Remove surrounding whitespace before normalising the text.
+            // Keep both explanation lines beside the next call.
+            .toLowerCase(java.util.Locale.ROOT)
+            // Preserve this separate single-line comment too.
+            .replace(" ", "-");
+    }
+
+    // Scenario 86: Trailing line comments in array initializers print once, after each row's final value
+    public static final int[] SCENARIO86_ROWS = {
+            1,
+            2, // first row
+            3,
+            4 // second row
+    };
+    private static final byte[] SCENARIO86_RANGES = {
+            (byte) 0x0A,
+            0,
+            0,
+            0,
+            /**/ (byte) 0xFF,
+            0,
+            0,
+            0, // 10.0.0.0/8
+            (byte) 0xAC,
+            (byte) 0x10,
+            0,
+            0,
+            /**/ (byte) 0xFF,
+            (byte) 0xF0,
+            0,
+            0 // 172.16.0.0/12
+    };
+
+    public String[] scenario86MixedSeparators() {
+        String[] separators = {
+                "alpha",
+                "beta", /* first */ /* middle */ // second
+                "gamma",
+                "delta" // third
+        };
+        return separators;
+    }
+
+    // Scenario 87: Trailing comments on nested method-chain receivers
+    public String scenario87ReceiverComments(String input) {
+        return String //
+            .valueOf(input)
+            .concat(String // retain the suffix
+                .valueOf("!")
+                .trim())
+            .trim();
+    }
+
+    // Scenario 88: Blank lines in block comments after quoted comment markers
+    /*
+     *
+     * Asterisk-only lines remain in block comments.
+     *
+     *
+     */
+    private String scenario88QuotedCommentOpener = "/*";
+    /*/ The real comment opener overlaps the raw closer found after the quoted marker.
+
+       Whitespace-only lines follow the blank-line rules. */
+    private int scenario88BlockCommentWhitespace;
 
     // Placeholder methods
     private void validate(String locale) {}

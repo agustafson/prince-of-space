@@ -7,9 +7,15 @@ import com.github.javaparser.ast.comments.LineComment;
 import com.github.javaparser.ast.expr.ArrayInitializerExpr;
 import com.github.javaparser.ast.expr.Expression;
 import io.princeofspace.model.FormatterConfig;
+import io.princeofspace.model.IndentStyle;
 import io.princeofspace.model.WrapStyle;
+import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
+import java.util.ListIterator;
 import java.util.Optional;
 
 import static com.github.javaparser.utils.Utils.isNullOrEmpty;
@@ -30,8 +36,12 @@ final class ArrayInitializerFormatter {
     // R4: inline vs multi-line from flat width; R5: WIDE packs, BALANCED/NARROW one element per line;
     // R3: continuation before elements; optional trailing comma when multiline (FormatterConfig#trailingCommas).
     void format(ArrayInitializerExpr n, Void arg) {
+        removeMirroredTrailingComments(n.getValues());
         ctx.printOrphanCommentsBeforeThisChildNode(n);
         ctx.printComment(n.getComment(), arg);
+        boolean hasOrphanComments = !n.getOrphanComments().isEmpty();
+        boolean nestedArrayInitializer =
+                n.getParentNode().map(parent -> parent instanceof ArrayInitializerExpr).orElse(false);
         int openBraceColumn = ctx.column();
         ctx.print("{");
         if (!isNullOrEmpty(n.getValues())) {
@@ -39,15 +49,15 @@ final class ArrayInitializerFormatter {
             // Interior leading comments cannot fit inline: the default block-comment visitor emits a
             // trailing newline that breaks {a, /* sep */ b} layout and prevents convergence. Force
             // multi-line whenever any value carries a leading line/block comment.
-            boolean hasInteriorComment = anyValueHasLeadingLineOrBlockComment(n.getValues());
+            boolean hasInteriorComment =
+                    hasOrphanComments || anyValueHasLeadingLineOrBlockComment(n.getValues());
             boolean multi = arrayFlat > fmt.lineLength() || hasInteriorComment;
             // Nested initializers align elements under the inner `{` column (openBraceColumn +
             // continuation indent); top-level arrays use normal continuation indent — clearer columns for 2D+ literals.
-            boolean nestedArrayInitializer = n.getParentNode().map(parent -> parent instanceof ArrayInitializerExpr).orElse(false);
             if (multi) {
                 if (fmt.wrapStyle() == WrapStyle.WIDE && !hasInteriorComment) {
                     // R5 wide: greedily pack until line full (same list policy as other wide lists).
-                    argumentListFormatter.printGreedyCommaLines(n.getValues(), arg, 2, true, 0);
+                    argumentListFormatter.printGreedyCommaLines(n.getValues(), arg, 2, 0);
                     if (fmt.trailingCommas()) {
                         ctx.print(",");
                         ctx.println();
@@ -60,10 +70,33 @@ final class ArrayInitializerFormatter {
                 printInlineInitializer(n, arg);
                 ctx.print("}");
             }
+        } else if (hasOrphanComments && nestedArrayInitializer && fmt.indentStyle() == IndentStyle.TABS) {
+            // Save the closing alignment before comment printing changes SourcePrinter's last indent.
+            int nestedOpenBraceColumn = ctx.column() - 1;
+            ctx.indentWithAlignToSafe(nestedOpenBraceColumn);
+            ctx.println();
+            ctx.indentWithAlignToSafe(nestedOpenBraceColumn + fmt.continuationIndentSize());
+            ctx.printOrphanCommentsEnding(n);
+            ctx.unindent();
+            ctx.print("}");
+            ctx.unindent();
+        } else if (hasOrphanComments) {
+            ctx.println();
+            if (nestedArrayInitializer) {
+                ctx.padToColumn(openBraceColumn + fmt.continuationIndentSize());
+            } else {
+                ctx.printCont();
+            }
+            ctx.indentWithAlignToSafe(ctx.column());
+            ctx.printOrphanCommentsEnding(n);
+            ctx.unindent();
+            if (nestedArrayInitializer) {
+                ctx.padToColumn(openBraceColumn);
+            }
+            ctx.print("}");
         } else {
             ctx.print("}");
         }
-        ctx.printOrphanCommentsEnding(n);
     }
 
     private static boolean anyValueHasLeadingLineOrBlockComment(NodeList<Expression> values) {
@@ -74,6 +107,20 @@ final class ArrayInitializerFormatter {
             }
         }
         return false;
+    }
+
+    private static void removeMirroredTrailingComments(NodeList<Expression> values) {
+        IdentityHashMap<Comment, Expression> owners = new IdentityHashMap<>();
+        for (Expression value : values) {
+            if (value.getComment().orElse(null) instanceof LineComment comment
+                    && CommentUtils.hasTrailingLineOrBlockComment(value)) {
+                // JavaParser shares a row's trailing comment across its values; keep the last owner.
+                Expression previous = owners.put(comment, value);
+                if (previous != null) {
+                    previous.removeComment();
+                }
+            }
+        }
     }
 
     private void printTallInitializer(
@@ -89,11 +136,27 @@ final class ArrayInitializerFormatter {
             ctx.printCont();
         }
         int elementColumn = ctx.column();
-        for (Iterator<Expression> i = n.getValues().iterator(); i.hasNext(); ) {
+        for (ListIterator<Expression> i = n.getValues().listIterator(); i.hasNext(); ) {
             Expression expr = i.next();
+            Optional<Comment> trailing = expr.getComment()
+                    .filter(comment -> comment instanceof LineComment)
+                    .filter(comment -> CommentUtils.hasTrailingLineOrBlockComment(expr));
+            trailing.ifPresent(comment -> expr.removeComment());
             printValueWithLeadingComment(expr, arg, elementColumn);
-            if (i.hasNext()) {
+            if (i.hasNext() || fmt.trailingCommas()) {
                 ctx.print(",");
+            }
+            trailing.ifPresent(comment -> {
+                Expression next = i.hasNext() ? n.getValues().get(i.nextIndex()) : null;
+                printBlocksBeforeTrailingComment(n, expr, next, comment);
+                ctx.print(" //");
+                String content = comment.getContent();
+                if (!content.isEmpty() && !content.startsWith(" ")) {
+                    ctx.print(" ");
+                }
+                ctx.print(content);
+            });
+            if (i.hasNext()) {
                 ctx.println();
                 if (alignToNestedArrayBrace) {
                     ctx.padToColumn(nestedElementColumn);
@@ -102,14 +165,39 @@ final class ArrayInitializerFormatter {
                 }
             }
         }
-        if (fmt.trailingCommas()) {
-            ctx.print(",");
-        }
         ctx.println();
+        ctx.indentWithAlignToSafe(elementColumn);
+        ctx.printOrphanCommentsEnding(n);
+        ctx.unindent();
         if (alignToNestedArrayBrace) {
             ctx.padToColumn(openBraceColumn);
         }
         ctx.print("}");
+    }
+
+    private void printBlocksBeforeTrailingComment(
+            ArrayInitializerExpr array, Expression value, @Nullable Expression next, Comment trailing) {
+        if (value.getRange().isEmpty() || trailing.getRange().isEmpty()) {
+            return;
+        }
+        // JavaParser splits separator comments between array orphans and the next value's owner.
+        var blocks = new ArrayList<>(array.getOrphanComments());
+        if (next != null) {
+            next.getComment().ifPresent(blocks::add);
+        }
+        blocks.removeIf(block -> !(block instanceof BlockComment)
+                || block.getRange().isEmpty()
+                || !value.getRange().orElseThrow().end.isBefore(block.getRange().orElseThrow().begin)
+                || !block.getRange().orElseThrow().end.isBefore(trailing.getRange().orElseThrow().begin));
+        blocks.sort(Comparator.comparing(block -> block.getRange().orElseThrow().begin));
+        for (Comment block : blocks) {
+            ctx.print(" /*" + block.getContent() + "*/");
+            if (block.isOrphan()) {
+                block.remove();
+            } else if (next != null) {
+                next.removeComment();
+            }
+        }
     }
 
     /**

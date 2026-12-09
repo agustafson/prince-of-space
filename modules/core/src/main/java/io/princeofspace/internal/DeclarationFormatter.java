@@ -1,5 +1,6 @@
 package io.princeofspace.internal;
 
+import com.github.javaparser.Position;
 import com.github.javaparser.ast.Node;
 import com.github.javaparser.ast.NodeList;
 import com.github.javaparser.ast.body.BodyDeclaration;
@@ -48,60 +49,6 @@ final class DeclarationFormatter {
         this.fmt = fmt;
         this.argumentListFormatter = argumentListFormatter;
         this.typeClauseFormatter = typeClauseFormatter;
-    }
-
-    /**
-     * Annotations that lexically precede modifiers on a method (e.g. {@code @Override} on its own
-     * line) are printed with {@code printMemberAnnotations}; this splits them from inline return-type
-     * annotations.
-     */
-    NodeList<AnnotationExpr> declarationAnnotations(MethodDeclaration n) {
-        if (n.getModifiers().isEmpty()) {
-            return new NodeList<>(n.getAnnotations());
-        }
-        int firstModifierColumn =
-                n.getModifiers().get(0).getRange().map(r -> r.begin.column).orElse(Integer.MAX_VALUE);
-        int firstModifierLine =
-                n.getModifiers().get(0).getRange().map(r -> r.begin.line).orElse(Integer.MAX_VALUE);
-        NodeList<AnnotationExpr> result = new NodeList<>();
-        for (AnnotationExpr annotation : n.getAnnotations()) {
-            int annotationColumn = annotation.getRange().map(r -> r.begin.column).orElse(Integer.MIN_VALUE);
-            int annotationLine = annotation.getRange().map(r -> r.begin.line).orElse(Integer.MIN_VALUE);
-            // Lexical column alone is not enough: after a first format pass, @Override may sit on the
-            // line above "public" at the *same* column as "public", so we also treat any annotation
-            // starting on a line strictly before the first modifier line as a declaration annotation.
-            boolean beforeOnEarlierLine = annotationLine < firstModifierLine;
-            boolean beforeOnSameLine =
-                    annotationLine == firstModifierLine && annotationColumn < firstModifierColumn;
-            if (beforeOnEarlierLine || beforeOnSameLine) {
-                result.add(annotation);
-            }
-        }
-        return result;
-    }
-
-    /**
-     * Return-type annotations that sit after the last modifier token (same line as modifiers or after)
-     * are printed immediately before the type name.
-     */
-    NodeList<AnnotationExpr> inlineReturnTypeAnnotations(MethodDeclaration n) {
-        if (n.getModifiers().isEmpty()) {
-            return new NodeList<>();
-        }
-        int lastModifierColumn =
-                n.getModifiers()
-                        .get(n.getModifiers().size() - 1)
-                        .getRange()
-                        .map(r -> r.end.column)
-                        .orElse(Integer.MAX_VALUE);
-        NodeList<AnnotationExpr> result = new NodeList<>();
-        for (AnnotationExpr annotation : n.getAnnotations()) {
-            int annotationColumn = annotation.getRange().map(r -> r.begin.column).orElse(Integer.MIN_VALUE);
-            if (annotationColumn > lastModifierColumn) {
-                result.add(annotation);
-            }
-        }
-        return result;
     }
 
     /**
@@ -158,7 +105,7 @@ final class DeclarationFormatter {
      * receiver, wrapped parameter list when needed, optional newline before the closer, then {@code )}.
      */
     private void printFormalParametersAndClosingParen(
-            Optional<ReceiverParameter> receiverParameter, NodeList<Parameter> parameters, Void arg) {
+            Node declaration, Optional<ReceiverParameter> receiverParameter, NodeList<Parameter> parameters, Void arg) {
         receiverParameter.ifPresent(
                 rp -> {
                     ctx.accept(rp, arg);
@@ -173,6 +120,7 @@ final class DeclarationFormatter {
         if (fmt.closingParenOnNewLine() && paramsWrapped) {
             ctx.println();
         }
+        ctx.printBeforeClosingParenComments(declaration);
         ctx.print(")");
     }
 
@@ -188,7 +136,7 @@ final class DeclarationFormatter {
         }
         ctx.accept(n.getName(), arg);
         ctx.print("(");
-        printFormalParametersAndClosingParen(n.getReceiverParameter(), n.getParameters(), arg);
+        printFormalParametersAndClosingParen(n, n.getReceiverParameter(), n.getParameters(), arg);
         typeClauseFormatter.printThrowsClause(n.getThrownExceptions(), arg);
         ctx.print(" ");
         ctx.accept(n.getBody(), arg);
@@ -201,17 +149,29 @@ final class DeclarationFormatter {
     void formatMethod(MethodDeclaration n, Void arg) {
         ctx.printOrphanCommentsBeforeThisChildNode(n);
         ctx.printComment(n.getComment(), arg);
-        NodeList<AnnotationExpr> declAnnotations = declarationAnnotations(n);
-        NodeList<AnnotationExpr> inlineReturnAnnotations = inlineReturnTypeAnnotations(n);
-        ctx.printMemberAnnotations(declAnnotations, arg);
+        Optional<Position> firstModifier = n.getModifiers().stream().findFirst().flatMap(Node::getBegin);
+        List<AnnotationExpr> inlineReturnAnnotations = new ArrayList<>();
+        // Select each annotation once without changing its AST parent through a temporary NodeList.
+        for (AnnotationExpr annotation : n.getAnnotations()) {
+            boolean inline = firstModifier
+                    .flatMap(modifier -> annotation.getBegin().map(begin -> begin.isAfter(modifier)))
+                    .orElse(false);
+            if (inline) {
+                inlineReturnAnnotations.add(annotation);
+            } else {
+                ctx.printMemberAnnotations(List.of(annotation), arg);
+            }
+        }
         ctx.printModifiers(n.getModifiers());
         argumentListFormatter.printTypeParameters(n.getTypeParameters(), arg);
         if (!isNullOrEmpty(n.getTypeParameters())) {
             ctx.print(" ");
         }
-        if (!inlineReturnAnnotations.isEmpty()) {
-            for (Iterator<AnnotationExpr> i = inlineReturnAnnotations.iterator(); i.hasNext(); ) {
-                ctx.accept(i.next(), arg);
+        for (AnnotationExpr annotation : inlineReturnAnnotations) {
+            ctx.accept(annotation, arg);
+            if (ctx.column() == 0) {
+                ctx.printCont();
+            } else {
                 ctx.print(" ");
             }
         }
@@ -219,7 +179,7 @@ final class DeclarationFormatter {
         ctx.print(" ");
         ctx.accept(n.getName(), arg);
         ctx.print("(");
-        printFormalParametersAndClosingParen(n.getReceiverParameter(), n.getParameters(), arg);
+        printFormalParametersAndClosingParen(n, n.getReceiverParameter(), n.getParameters(), arg);
         typeClauseFormatter.printThrowsClause(n.getThrownExceptions(), arg);
         if (!n.getBody().isPresent()) {
             ctx.print(";");
@@ -251,7 +211,7 @@ final class DeclarationFormatter {
         ctx.accept(n.getName(), arg);
         argumentListFormatter.printTypeParameters(n.getTypeParameters(), arg);
         ctx.print("(");
-        printFormalParametersAndClosingParen(Optional.empty(), n.getParameters(), arg);
+        printFormalParametersAndClosingParen(n, Optional.empty(), n.getParameters(), arg);
         boolean typeClauseWrapped = false;
         if (!n.getImplementedTypes().isEmpty()) {
             typeClauseWrapped = typeClauseFormatter.printImplementsClause(n.getImplementedTypes(), arg);
@@ -381,10 +341,17 @@ final class DeclarationFormatter {
         if (hasEntries) {
             printEnumConstants(n, arg);
         }
-        if (hasMembers) {
+        List<Comment> suffix = hasEntries
+                ? CommentUtils.takeCapturedSemicolonSuffix(n.getEntries().get(n.getEntries().size() - 1)) : List.of();
+        if (hasMembers || !suffix.isEmpty()) {
             ctx.print(";");
+            for (Comment comment : suffix) {
+                ctx.printInlineComment(comment);
+            }
             ctx.println();
-            ctx.printMembers(n.getMembers(), arg);
+            if (hasMembers) {
+                ctx.printMembers(n.getMembers(), arg);
+            }
         } else if (hasEntries) {
             ctx.println();
         }

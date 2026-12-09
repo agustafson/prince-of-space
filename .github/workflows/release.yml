@@ -159,7 +159,7 @@ jobs:
           fetch-tags: true
           token: ${{ secrets.GH_ACTIONS_PUSH_TOKEN || github.token }}
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           java-version: "21"
           distribution: "temurin"
@@ -284,7 +284,7 @@ jobs:
         run: ./gradlew :cli:shadowJar :intellij-plugin:buildPlugin --no-daemon
 
       - name: Set up Node (VS Code extension)
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -463,8 +463,9 @@ jobs:
           fi
           # README Quick Start must show the version just published to Central, not the next -SNAPSHOT.
           sed -i 's/^readmeMavenCoordinatesVersion=.*/readmeMavenCoordinatesVersion='"${RELEASE_VERSION}"'/' gradle.properties
-          # syncReadmeVersions is normally skipped when CI=true; align README Quick Start with gradle.properties.
-          RUN_README_SYNC=true ./gradlew syncReadmeVersions --no-daemon
+          # syncReadmeVersions is normally skipped when CI=true; align README Quick Start with gradle.properties
+          # and normalize generated Markdown (e.g. CHANGELOG.md from Nyx) so spotlessMarkdownCheck passes.
+          RUN_README_SYNC=true ./gradlew syncReadmeVersions :spotlessMarkdownApply --no-daemon
           git add gradle.properties CHANGELOG.md README.md
           if git diff --cached --quiet; then
             echo "No staged changelog/snapshot/readme changes; skipping bump commit."

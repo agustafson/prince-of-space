@@ -7,6 +7,14 @@ This document lists the key formatting decision points for the Prince of Space f
 
 **Stability:** Formatter output is **idempotent** — running format again on already formatted source leaves it unchanged (`format(format(x)) == format(x)`). The engine normally achieves that by **converging** (repeat internal passes until stable). Normative detail: **Rule 1** in [`canonical-formatting-rules.md`](canonical-formatting-rules.md).
 
+Inline block comments carry placement intent: `null /* serviceName */,` likely explains what the value refers to. Keep the comment before the comma, beside that value. Likewise, preserve a value comment before `;` or a comment before an identifier such as `String /* domain */ serviceName`. Moving a comment outside its neighboring tokens can change what it appears to describe, even when the Java program still compiles. See [Rule 10](canonical-formatting-rules.md#rule-10-comments-and-annotation-safety).
+
+Comment groups retain their order and each comment appears once, including repeated identical comments. Comments inside a call stay beside their argument. A lone trailing line comment may move above its own statement or declaration; mixed suffix groups stay together after the semicolon.
+
+Java launcher scripts can start with a `#!` header. The formatter preserves its contents, then emits LF and the
+formatted Java body. Blank lines between the header and the body are removed. JBang `///usr/bin/env` launchers,
+directives such as `//DEPS`, and Markdown Javadoc contents are preserved. See TDR-032.
+
 ---
 
 ## Part 1: Configuration Options (The Knobs)
@@ -28,7 +36,7 @@ With **`spaces`**, `indentSize` is how many space characters make up one indent 
 
 ### 2. Line Length
 
-A single target line width. The formatter tries to keep lines at or below this length by wrapping when necessary. Some constructs cannot be wrapped — such as very long string literals, generated data files, or deeply nested expressions with no safe break point — and will exceed `lineLength` when no wrap point exists. Comment and text-block content are preserved verbatim.
+A single target line width. The formatter tries to keep lines at or below this length by wrapping when necessary. Some constructs cannot be wrapped — such as very long string literals, generated data files, or deeply nested expressions with no safe break point — and will exceed `lineLength` when no wrap point exists.
 
 This is similar to how Prettier treats `printWidth` as a guide rather than a hard wall.
 
@@ -37,6 +45,8 @@ This is similar to how Prettier treats `printWidth` as a guide rather than a har
 var result = someService.processRequest(
         requestId, userName, Optional.of(defaultConfig), additionalParams);
 ```
+
+Character and string literals keep ISO control characters escaped, including C1 controls (`U+0080`-`U+009F`). Text blocks escape non-whitespace ISO controls and retain whitespace used for incidental indentation. Wrapping accounts for the emitted source spelling, including shorter octal escapes.
 
 **Config:** `lineLength: <number>`
 **Default:** `120`
@@ -222,6 +232,22 @@ JavaParser will accept, such as records, sealed types, switch expressions, text 
 language features supported by the bundled parser version. It does not introduce extra style knobs;
 it only controls the accepted source-language surface.
 
+Unicode escapes follow modern [JLS 3.3](https://docs.oracle.com/javase/specs/jls/se17/html/jls-3.html#jls-3.3).
+Some rare combinations of escaped and raw backslashes, and raw runs after block-comment stars,
+have different meanings on JDK 8/11 and JDK 17+. Prince rejects differing escape eligibility outside literal content and
+reports the raw source offset. This conservative check also rejects harmless ambiguous comment
+text. Literal content remains supported. Selecting language level 8 does not select the historical
+JDK 8 scanner.
+
+Prince also rejects Unicode-looking text after an isolated high surrogate and a backslash run,
+including inside literals and when escaped backslashes precede literal `u`. javac's surrogate
+lookahead can change comment boundaries and literal values after printing. The failure reports
+the raw source offset before parsing.
+
+When printing comment content, Prince encodes complete backslash runs before literal `u` or
+an inserted Unicode escape. This preserves literal comment text when historical block-comment
+scanners read the character after an opening or internal star.
+
 **Config:** `javaLanguageLevel: JavaLanguageLevel.of(<release>)` in the API, or `--java-version <release>` in the CLI
 **Default:** `JavaLanguageLevel.of(17)`
 
@@ -260,6 +286,8 @@ var result = list
     .map(x -> x.getName())
     .collect(Collectors.toList());
 ```
+
+A line comment immediately after a chain receiver stays on the receiver's line and forces the following chain segments onto continuation lines, for example `Person //` followed by `.builder()`.
 
 **Why a single `indentSize` step?** A wrapped method chain is already visually self-delimiting: every segment begins with a leading `.`, so a reader can pick out the chain at a glance even without extra indentation. Using one indent step instead of two keeps deeply nested chains (streams of streams, builder chains inside other chains) from drifting far to the right.
 
@@ -405,9 +433,11 @@ if (condition) {
 
 - One blank line between methods
 - One blank line between field groups and methods
-- No more than one consecutive blank line anywhere (collapse multiples)
-- No blank line after opening brace or before closing brace
+- A blank line contains only whitespace; lines containing `*` in ordinary `/* ... */` comments are not blank
+- Outside text blocks, collapse consecutive blank lines to at most one, including inside ordinary block comments
+- Outside text blocks, remove blank lines after an opening brace or before a closing brace
 - Preserve single blank lines within method bodies (developer intent)
+- Keep blank lines inside text blocks, including those beside literal braces
 
 ---
 
@@ -422,13 +452,23 @@ public String toString() {
 // Parameter annotations: inline (preserved as-is)
 public void process(@Nonnull String name, @Valid Request request) {
 
-// Type-use annotations (e.g., JSpecify @Nullable): position preserved
-// We do NOT move these. If a developer writes:
+// Type-use annotations (e.g., JSpecify @Nullable): preserve the annotated type
 public @Nullable String result() { ... }
-// it stays exactly there. We respect type-use annotation placement.
+
+// Method annotations on a following line stay inline with the return type
+public
+@Nullable String anotherResult() { ... }
+// Formats as: public @Nullable String anotherResult() { ... }
 ```
 
-Type-use annotations (like JSpecify's `@Nullable`) are placed directly adjacent to the type they annotate. The formatter preserves this position and does not reorder annotations relative to modifiers. This is critical for JSpecify/nullness correctness where `@Nullable` must be next to the type, not before modifiers.
+Each annotation prints once, including repeatable annotations. Method annotations before the first
+modifier print on separate lines. Annotations after that modifier print inline before the return
+type, including annotations written between modifiers or on a following line. The formatter compares
+complete source positions so indentation and line breaks preserve annotation presence and meaning.
+
+Annotations on parameters, type parameters, bounds, type arguments and array dimensions retain their
+annotated declaration or type. Java 11 and later also support annotated `var` lambda parameters in
+field initializers, including array initializers.
 
 ---
 

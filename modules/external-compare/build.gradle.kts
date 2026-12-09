@@ -40,7 +40,7 @@ spotless {
                 include("**/*.java")
             },
         )
-        googleJavaFormat(libs.versions.google.java.format.get()).aosp()
+        googleJavaFormat(libs.versions.google.java.format.spotless.get()).aosp()
     }
     format("compareEclipse", JavaExtension::class.java) {
         target(
