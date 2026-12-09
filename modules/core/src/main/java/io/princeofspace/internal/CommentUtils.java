@@ -525,7 +525,7 @@ final class CommentUtils {
         int line = last.getRange().orElseThrow().end.line;
         nextCodeToken(last).filter(token -> token.getText().equals("."))
                 .ifPresent(dot -> {
-                    List<Comment> comments = takeTokenGap(root, last, dot,
+                    List<Comment> comments = takeTokenGap(call, last, dot,
                             token -> requiresGapCapture(token, line));
                     List<Comment> trailing = new ArrayList<>();
                     List<Comment> leading = new ArrayList<>();
