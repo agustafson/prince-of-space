@@ -912,4 +912,3 @@ class CommentPreservationTest {
         assertThat(output).containsPattern("// spotless:on\\R\\s*\\)");
     }
 }
-
