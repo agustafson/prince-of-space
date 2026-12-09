@@ -9,6 +9,12 @@ This document lists the key formatting decision points for the Prince of Space f
 
 Inline block comments carry placement intent: `null /* serviceName */,` likely explains what the value refers to. Keep the comment before the comma, beside that value. Likewise, preserve a value comment before `;` or a comment before an identifier such as `String /* domain */ serviceName`. Moving a comment outside its neighboring tokens can change what it appears to describe, even when the Java program still compiles. See [Rule 10](canonical-formatting-rules.md#rule-10-comments-and-annotation-safety).
 
+Comment groups retain their order and each comment appears once, including repeated identical comments. Comments inside a call stay beside their argument. A lone trailing line comment may move above its own statement or declaration; mixed suffix groups stay together after the semicolon.
+
+Java launcher scripts can start with a `#!` header. The formatter preserves its contents, then emits LF and the
+formatted Java body. Blank lines between the header and the body are removed. JBang `///usr/bin/env` launchers,
+directives such as `//DEPS`, and Markdown Javadoc contents are preserved. See TDR-032.
+
 ---
 
 ## Part 1: Configuration Options (The Knobs)
@@ -265,6 +271,8 @@ var result = list
     .collect(Collectors.toList());
 ```
 
+A line comment immediately after a chain receiver stays on the receiver's line and forces the following chain segments onto continuation lines, for example `Person //` followed by `.builder()`.
+
 **Why a single `indentSize` step?** A wrapped method chain is already visually self-delimiting: every segment begins with a leading `.`, so a reader can pick out the chain at a glance even without extra indentation. Using one indent step instead of two keeps deeply nested chains (streams of streams, builder chains inside other chains) from drifting far to the right.
 
 **Block lambdas inside a wrapped chain segment** continue to use ordinary block indent (`indentSize`) for the lambda body, measured from the chain-segment's column:
@@ -426,13 +434,23 @@ public String toString() {
 // Parameter annotations: inline (preserved as-is)
 public void process(@Nonnull String name, @Valid Request request) {
 
-// Type-use annotations (e.g., JSpecify @Nullable): position preserved
-// We do NOT move these. If a developer writes:
+// Type-use annotations (e.g., JSpecify @Nullable): preserve the annotated type
 public @Nullable String result() { ... }
-// it stays exactly there. We respect type-use annotation placement.
+
+// Method annotations on a following line stay inline with the return type
+public
+@Nullable String anotherResult() { ... }
+// Formats as: public @Nullable String anotherResult() { ... }
 ```
 
-Type-use annotations (like JSpecify's `@Nullable`) are placed directly adjacent to the type they annotate. The formatter preserves this position and does not reorder annotations relative to modifiers. This is critical for JSpecify/nullness correctness where `@Nullable` must be next to the type, not before modifiers.
+Each annotation prints once, including repeatable annotations. Method annotations before the first
+modifier print on separate lines. Annotations after that modifier print inline before the return
+type, including annotations written between modifiers or on a following line. The formatter compares
+complete source positions so indentation and line breaks preserve annotation presence and meaning.
+
+Annotations on parameters, type parameters, bounds, type arguments and array dimensions retain their
+annotated declaration or type. Java 11 and later also support annotated `var` lambda parameters in
+field initializers, including array initializers.
 
 ---
 

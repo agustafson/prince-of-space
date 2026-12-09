@@ -10,6 +10,8 @@
 
 Scenarios **1–20** are valid on Java 8 and appear in every tree.
 
+**Scenario 8** includes a short ternary with a comment inside its condition's call and a wrapped ternary with comments after `?` and `:`. The comments retain their call or branch association (Rule 10, TDR-031).
+
 **Scenario 9** covers binary-operator wrapping, including a wrapped multiplication with a trailing line comment that must be preserved exactly once and converge to a fixed point.
 
 Scenarios **21–25** (records, sealed types, pattern `instanceof`, switch expressions, text blocks) require **Java 17** semantics. They appear in `java17`, `java21`, and `java25`, and are **omitted** from `java8` (the `java8` file jumps from scenario 20 to **31** so later scenario numbers stay aligned).
@@ -32,6 +34,8 @@ Scenarios **31–44** are shared control-flow and wrapping cases; they appear in
 
 **Scenario 57** (annotation array with mixed comments between elements and before the closing brace) appears in **all** four trees. It covers comment ordering and closing-delimiter preservation in annotation values.
 
+Scenarios **56 and 57** also cover distinct comments with identical text at adjacent argument and annotation-element boundaries. Scenario 56 retains a mixed block/line suffix after its return statement; Scenario 57 retains comments between stacked annotations (Rule 10, TDR-031).
+
 **Scenario 58** (nested array initializers with line and block comments) appears in **all** four trees. It includes an empty row whose comments must stay inside its braces. Tab-indentation regressions also verify that following members retain their indentation.
 
 **Scenarios 68–77** (static initializer block, instance initializer block, constructor / array-constructor method references, long `throws` clause, constructor with `throws` clause, long cast chains, labeled `break`/`continue`, varargs parameter at declaration and call site, curried lambda, enum with abstract method per-constant body) appear in **all** four trees. They cover Java 8-compatible language constructs that were previously absent from the showcase but exercise meaningful wrapping decisions across `wrapStyle` and `closingParenOnNewLine` settings.
@@ -47,3 +51,5 @@ Scenarios **31–44** are shared control-flow and wrapping cases; they appear in
 **Scenarios 83-85** (char literals whose Unicode escapes denote isolated surrogate code units; Javadoc, block, and line comments containing escaped NUL `\u0000` and surrogate escapes; a string array of ANSI color escapes such as `\u001B[31m` that overflows the line) appear in **all** four trees. They are regression guards for #131: isolated surrogates and NUL are re-emitted as printable Unicode escapes in literals and every comment location (so the output survives a strict UTF-8 round trip instead of degrading to `?` or raw control bytes), and escaped literals are measured at their escaped width so wrapping never splits an escape sequence.
 
 **Scenario 86** (trailing line comments in array initializers) appears in **all** four trees and uses Java 8-compatible syntax. It is a regression guard for duplicated trailing comments: each row's `//` comment prints once, after the row's final value, and a block comment before a trailing line comment keeps its source order. It covers a multi-row `int[]`, a `byte[]` table with empty block separators, and a method-local `String[]` with mixed block and line comments.
+
+**Scenario 87** (line comments on method-chain receivers) appears in all four trees. It covers an empty comment on the outer receiver and an explanatory comment on a nested receiver, each kept on its original line while the chains wrap.

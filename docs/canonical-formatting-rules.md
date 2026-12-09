@@ -10,6 +10,9 @@ This document is the canonical, normative rule set for Prince of Space formatter
 
 These rules define output shape for Java formatting in `modules/core`.
 
+- Preserve the contents of a `#!` header at the start of the source, followed by LF and the formatted Java body.
+  Parser diagnostic line numbers include the header line. See TDR-032.
+
 - Public configuration knobs are:
   - `indentStyle`
   - `indentSize`
@@ -66,6 +69,7 @@ These rules define output shape for Java formatting in `modules/core`.
 - If no safe break point exists, long lines may remain over limit.
 - Escape ISO control characters in character and string literals, and non-whitespace ISO controls in text blocks, including C1 controls (`U+0080`-`U+009F`). Measure their emitted source spellings when wrapping, and preserve text-block whitespace used for incidental indentation.
 - **Structure before strings (TDR-030):** a construct is wrapped at its own delimiters (argument lists, annotation element-value pairs, binary chains, ...) before any string literal in it is split into `+`-joined chunks. A literal is chunked only if it still overflows on its own line after that wrap.
+- **Chunking keeps the expression's value:** the chunks of a literal concatenate to the original string. Because `.` and a cast both bind tighter than `+`, a chunked literal that is the target of a member access (method call, method reference, field access, array access, or qualified `new`) or the operand of a cast is wrapped in parentheses so that construct applies to the whole concatenation; an unparenthesized `"…" + "…".formatted(args)` would apply to the last chunk only.
 - **Annotation values:** `@Name(a = 1, b = 2)` and `@Name(value)` that do not fit on one line wrap their element-value pairs (or the single member value) per Rule 5 (`wide` packs greedily, `balanced`/`narrow` use one per continuation line); the closing `)` follows Rule 8. A lone array-initializer or nested-annotation value keeps hugging the opening `(` and wraps through its own layout.
 
 ### Rule 5: WrapStyle must be construct-uniform
@@ -108,6 +112,7 @@ For wrapped argument/parameter-like lists:
 
 ### Rule 9: Blank lines
 
+- Remove blank lines between a leading `#!` header and the Java body.
 - Collapse multiple blank lines to at most one.
 - No blank line immediately after an opening brace.
 - No blank line immediately before a closing brace.
@@ -115,8 +120,12 @@ For wrapped argument/parameter-like lists:
 ### Rule 10: Comments and annotation safety
 
 - Preserve comment semantics and placement intent.
+- Emit each source comment once, in source order, on the first pass and after convergence. Preserve distinct comments with identical text. Comments inside argument lists stay at their argument boundary. A lone trailing line comment may lead its own statement or declaration when this does not cross other comments; mixed suffix groups retain their source order and association.
 - Keep single-line block comments beside values and identifiers between their original neighboring tokens. For example, `null /* serviceName */,` labels that value; moving the comment past the comma associates it with the next argument. The same intent applies before a semicolon or identifier.
+- Keep comments around `?`, `:` and the closing `)` of an `if` condition in their source token gap. Binary comments stay at the same operand boundary; wrapped layouts may print an operand's leading line comment before its operator. Nested receiver chains must not absorb those comments.
 - Preserve type-use annotation semantics and declaration annotation correctness.
+- Emit each annotation once and preserve repeated annotations. Source line breaks, indentation and
+  placement between method modifiers must preserve the annotated declaration or type.
 - Formatting must not change program meaning.
 
 ## Change Control

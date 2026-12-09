@@ -90,6 +90,9 @@ public class FormatterShowcase
     }
 
     // Scenario 7: Lambda expressions
+    private final java.util.function.Function<String, String> annotatedFieldLambda =
+            (@org.jspecify.annotations.Nullable var value) -> value;
+
     public void processWithCallbacks() {
         items.forEach(item -> System.out.println(item));
 
@@ -122,11 +125,11 @@ public class FormatterShowcase
 
     // Scenario 8: Ternary expressions
     public String getDisplayName() {
-        var shortTernary = items.isEmpty() ? "none" : "some";
+        var shortTernary = items.isEmpty(/* collection */ ) ? "none" : "some";
         var longTernary =
                 legacyField != null && !legacyField.isBlank()
-                        ? legacyField.trim().toUpperCase()
-                        : items.stream().findFirst().orElse("unknown").toUpperCase();
+                        ? /* preferred */ legacyField.trim().toUpperCase()
+                        : /* fallback */ items.stream().findFirst().orElse("unknown").toUpperCase();
         return longTernary;
     }
 
@@ -187,6 +190,8 @@ public class FormatterShowcase
     }
 
     // Scenario 13: Annotation placement (including JSpecify type-use)
+    @Deprecated
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public @org.jspecify.annotations.Nullable String findItem(String query) {
         return items.stream().filter(item -> item.contains(query)).findFirst().orElse(null);
     }
@@ -195,6 +200,14 @@ public class FormatterShowcase
     @SuppressWarnings("unchecked")
     public int compareTo(FormatterShowcase other) {
         return this.legacyField.compareTo(other.legacyField);
+    }
+
+    public @Deprecated static String annotationBetweenModifiers() {
+        return "legacy";
+    }
+
+    public @Deprecated String annotationOnFollowingLine() {
+        return legacyField;
     }
 
     // Scenario 14: Array initializers
@@ -872,7 +885,11 @@ public class FormatterShowcase
     public String scenario56InlineCommentsBetweenTokens() {
         String /* domain */ serviceName = null /* use default */;
         return mergeSymbolicScenario56Arguments(
-                null /* serviceName */, serviceName, "operation", "resource") /* combined */;
+                null /* serviceName */,
+                serviceName /* serviceName */,
+                "operation",
+                "resource") /* combined */; /* result */ // Keep this result suffix after the
+        // semicolon.
     }
 
     private String mergeSymbolicScenario56Arguments(
@@ -896,11 +913,11 @@ public class FormatterShowcase
                 /*
                  * Annotation array element block commentary must stay anchored when lists wrap across lines.
                  */
-                "showroom-scenario57-descriptor-bravo-symbolic-handle",
-                "showroom-scenario57-descriptor-charlie-symbolic-handle"
+                "showroom-scenario57-descriptor-bravo-symbolic-handle" /* descriptor */,
+                "showroom-scenario57-descriptor-charlie-symbolic-handle" /* descriptor */
                 // Closing-array comment remains inside the annotation value
-            })
-    @SuppressWarnings({"deprecation", "unchecked", "rawtypes", "unused"})
+            }) /* shelf */
+    @SuppressWarnings({"deprecation", "unchecked", "rawtypes", "unused"}) // Warning categories.
     public void scenario57AnnotatedMethodWithBuckets() {}
 
     // Scenario 58: Nested array initializers with line and block comments between elements
