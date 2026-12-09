@@ -164,6 +164,7 @@ final class MethodChainFormatter {
         boolean inlineSingleCall =
                 calls.size() == SINGLE_ITEM_COUNT
                         && isSimpleBase(base)
+                        && !CommentUtils.hasReceiverDotComments(calls.get(0))
                         && !CommentUtils.hasLineOrBlockComment(calls.get(0))
                         && !CommentUtils.hasLineOrBlockComment(calls.get(0).getName())
                         && calls.get(0).getOrphanComments().isEmpty();
@@ -213,7 +214,9 @@ final class MethodChainFormatter {
             return;
         }
 
-        ctx.println();
+        if (!ctx.printReceiverTrailingComments(calls.get(0))) {
+            ctx.println();
+        }
         ctx.printChainIndent();
         int contCol = ctx.column();
         ctx.indentWithAlignToSafe(contCol);

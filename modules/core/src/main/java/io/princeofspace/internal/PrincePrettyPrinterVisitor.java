@@ -315,7 +315,7 @@ final class PrincePrettyPrinterVisitor extends DefaultPrettyPrinterVisitor {
         return printOperatorComments(comments, leftEnd, true, " ");
     }
 
-    private boolean printOperatorComments(
+    boolean printOperatorComments(
             List<Comment> comments, Position leftEnd, boolean continueExpression, String firstSeparator) {
         if (comments.isEmpty() || getOption(ConfigOption.PRINT_COMMENTS).isEmpty()) {
             return false;

@@ -267,6 +267,8 @@ var result = list
     .collect(Collectors.toList());
 ```
 
+A line comment immediately after a chain receiver stays on the receiver's line and forces the following chain segments onto continuation lines, for example `Person //` followed by `.builder()`.
+
 **Why a single `indentSize` step?** A wrapped method chain is already visually self-delimiting: every segment begins with a leading `.`, so a reader can pick out the chain at a glance even without extra indentation. Using one indent step instead of two keeps deeply nested chains (streams of streams, builder chains inside other chains) from drifting far to the right.
 
 **Block lambdas inside a wrapped chain segment** continue to use ordinary block indent (`indentSize`) for the lambda body, measured from the chain-segment's column:
