@@ -396,8 +396,14 @@ public class FormatterShowcase
         return """
                 Report for %s
                 =============
+
+
+                {
+
                 Items: %d
                 Status: %s
+
+                }
                 """
                 .formatted(legacyField, items.size(), isValid() ? "valid" : "invalid");
     }
@@ -1406,7 +1412,17 @@ public class FormatterShowcase
     /** Scenario 84 Javadoc: an escaped NUL stays printable: {@code \u0000} */
     private int scenario84JavadocEscapedNul;
 
-    /* Scenario 84 block comment: surrogate escape stays escaped: \uD801 and NUL \u0000 */
+    /*
+     *
+     * Asterisk-only lines remain in block comments.
+     *
+     *
+     */
+    private String scenario84QuotedCommentOpener = "/*";
+    /*/ Scenario 84 block comment: surrogate escape stays escaped: \uD801 and NUL \u0000
+
+
+    Whitespace-only lines follow the blank-line rules. */
     private int scenario84BlockCommentEscapes;
 
     // Scenario 84 line comment: NUL \u0000 and low surrogate \uDC01 stay escaped

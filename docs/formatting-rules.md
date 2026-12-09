@@ -36,7 +36,7 @@ With **`spaces`**, `indentSize` is how many space characters make up one indent 
 
 ### 2. Line Length
 
-A single target line width. The formatter tries to keep lines at or below this length by wrapping when necessary. Some constructs cannot be wrapped — such as very long string literals, generated data files, or deeply nested expressions with no safe break point — and will exceed `lineLength` when no wrap point exists. Comment content and text-block values are preserved.
+A single target line width. The formatter tries to keep lines at or below this length by wrapping when necessary. Some constructs cannot be wrapped — such as very long string literals, generated data files, or deeply nested expressions with no safe break point — and will exceed `lineLength` when no wrap point exists.
 
 This is similar to how Prettier treats `printWidth` as a guide rather than a hard wall.
 
@@ -417,9 +417,11 @@ if (condition) {
 
 - One blank line between methods
 - One blank line between field groups and methods
-- No more than one consecutive blank line anywhere (collapse multiples)
-- No blank line after opening brace or before closing brace
+- A blank line contains only whitespace; lines containing `*` in ordinary `/* ... */` comments are not blank
+- Outside text blocks, collapse consecutive blank lines to at most one, including inside ordinary block comments
+- Outside text blocks, remove blank lines after an opening brace or before a closing brace
 - Preserve single blank lines within method bodies (developer intent)
+- Keep blank lines inside text blocks, including those beside literal braces
 
 ---
 
