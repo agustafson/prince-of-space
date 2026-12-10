@@ -5,7 +5,7 @@ assertj = "3.27.7"
 eclipse-jdt = "4.34"
 errorprone = "2.52.0"
 errorprone-plugin = "5.2.0"
-google-java-format = "1.37.0"
+google-java-format = "2.0.0"
 # Spotless calls Style.valueOf(String), which Google Java Format 1.37.0 removed.
 google-java-format-spotless = "1.36.1"
 intellij-platform = "2.19.0"
