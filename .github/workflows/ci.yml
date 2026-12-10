@@ -97,4 +97,4 @@ jobs:
           node-version: "22"
 
       - name: Run maintainer-check predicate tests
-        run: node --test scripts/maintainer-check/
+        run: node --test scripts/maintainer-check/*.test.mjs

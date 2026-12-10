@@ -143,7 +143,7 @@ exercisable, and only from refs the environment's deployment policy allows.
 ## Policy
 
 The predicate (`scripts/maintainer-check/predicate.mjs`) implements the accepted
-maintainer policy, covered by unit tests (`node --test scripts/maintainer-check/`,
+maintainer policy, covered by unit tests (`node --test scripts/maintainer-check/*.test.mjs`,
 run by the `Maintainer check predicate` CI job):
 
 - Maintainer-authored: the author is one of the selected maintainer accounts,
