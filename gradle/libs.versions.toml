@@ -1,7 +1,7 @@
 [versions]
 archunit = "1.5.1"
 assertj = "3.27.7"
-# Keep aligned with NullAway (0.13.x targets Error Prone ~2.45; 2.49+ breaks NullAway at runtime).
+# Keep Error Prone and NullAway versions compatible; verify both when upgrading either.
 eclipse-jdt = "4.34"
 errorprone = "2.52.0"
 errorprone-plugin = "5.2.0"
@@ -15,7 +15,7 @@ jspecify = "1.0.0"
 junit = "6.1.3"
 maven-resolver = "1.9.22"
 mkdocs-build = "4.0.1"
-nullaway = "0.13.8"
+nullaway = "0.14.3"
 npm-prettier = "3.4.2"
 npm-prettier-plugin-java = "2.6.6"
 palantir-java-format = "2.103.0"
