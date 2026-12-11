@@ -146,16 +146,16 @@ and small enough to land with goldens regenerated cleanly.
 > co-line or line-separated:
 >
 > - **Co-line nested openers** (e.g. `methodA(methodB(`):
->   - `closingParenOnNewLine=true` → emit a dedicated closer line aligned to the
->     outer opener start, compacting closer run as `));` / `)));`.
->   - `closingParenOnNewLine=false` → emit compact closer run inline on the last
->     content line.
+>     - `closingParenOnNewLine=true` → emit a dedicated closer line aligned to the
+>       outer opener start, compacting closer run as `));` / `)));`.
+>     - `closingParenOnNewLine=false` → emit compact closer run inline on the last
+>       content line.
 > - **Line-separated nested openers** (outer `(` and inner `(` start on different
 >   physical lines):
->   - `closingParenOnNewLine=true` → keep separate closer lines, each aligned with
->     its matching opener.
->   - `closingParenOnNewLine=false` → keep compact inline closer run (`));`) at
->     end of the inner call's final content line when nesting closes together.
+>     - `closingParenOnNewLine=true` → keep separate closer lines, each aligned with
+>       its matching opener.
+>     - `closingParenOnNewLine=false` → keep compact inline closer run (`));`) at
+>       end of the inner call's final content line when nesting closes together.
 
 **Detection.** Capture two values at the moment of printing `(`:
 
@@ -311,12 +311,12 @@ Together with Stage 1+2, this collapses Case 6 to the idiomatic shape above.
   says own-line closer at opener indentation, but does not define co-line-vs-line-separated
   nested closer behavior. Stage 1 refines Rule 8 to encode this distinction.
 - **Exact closer placement for Stage 1.**
-  - For `methodA(methodB(` with `closingParenOnNewLine=true`, emit `));` on a
-    newline aligned with the start column of `methodA(`.
-  - When `methodA(` and `methodB(` are line-separated and
-    `closingParenOnNewLine=true`, emit separate closer lines aligned to each opener.
-  - For `closingParenOnNewLine=false`, emit compact nested close as `));` at end
-    of the final content line where the nested call finishes.
+    - For `methodA(methodB(` with `closingParenOnNewLine=true`, emit `));` on a
+      newline aligned with the start column of `methodA(`.
+    - When `methodA(` and `methodB(` are line-separated and
+      `closingParenOnNewLine=true`, emit separate closer lines aligned to each opener.
+    - For `closingParenOnNewLine=false`, emit compact nested close as `));` at end
+      of the final content line where the nested call finishes.
 
 ## Tests
 

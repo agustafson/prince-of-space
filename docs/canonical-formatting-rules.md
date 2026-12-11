@@ -14,13 +14,13 @@ These rules define output shape for Java formatting in `modules/core`.
   Parser diagnostic line numbers include the header line. See TDR-032.
 
 - Public configuration knobs are:
-  - `indentStyle`
-  - `indentSize`
-  - `lineLength`
-  - `wrapStyle`
-  - `closingParenOnNewLine`
-  - `trailingCommas`
-  - `javaLanguageLevel`
+    - `indentStyle`
+    - `indentSize`
+    - `lineLength`
+    - `wrapStyle`
+    - `closingParenOnNewLine`
+    - `trailingCommas`
+    - `javaLanguageLevel`
 - Continuation indent is derived as `2 * indentSize` and is not configurable.
 - Any new public knob requires a TDR entry and updates to this file.
 
@@ -104,8 +104,8 @@ These rules define output shape for Java formatting in `modules/core`.
 For wrapped argument/parameter-like lists:
 
 - `closingParenOnNewLine=true`: closing delimiter is on its own line at the opener's indentation column.
-  - For nested wrapped calls with co-line openers (for example `outer(inner(`), closers may compact on one closer line (`));`, `)));`) instead of stacking one `)` per line.
-  - For line-separated nested openers, closers remain on separate lines aligned to their corresponding opener lines.
+    - For nested wrapped calls with co-line openers (for example `outer(inner(`), closers may compact on one closer line (`));`, `)));`) instead of stacking one `)` per line.
+    - For line-separated nested openers, closers remain on separate lines aligned to their corresponding opener lines.
 - `closingParenOnNewLine=false`: closing delimiter remains on the final content line.
 - **Trailing-lambda exception (TDR-021):** when the **last argument** of a wrapped call is a lambda — block- or expression-bodied — the leading arguments and the lambda header (`() -> {`, `(a, b) -> {`, `s ->`, `value ->`, etc.) stay on the call line, the lambda body wraps according to its own rules (block body via its block indent; expression body via the receiver chain or other inner wrap mechanic), and the closing `)` follows the lambda body inline (`});`, `))`, `.last())`, etc.) at the call's indent column **regardless of `closingParenOnNewLine`**. This matches palantir-java-format / Prettier / ktlint conventions and keeps the lambda visually coupled to the call. The opener line may slightly exceed `lineLength` as a soft tradeoff; the alternative (lambda header on its own line) reads worse. The exception does **not** apply when a *leading* argument is itself a block-bodied lambda or carries a leading line/block comment — those calls fall back to the standard per-arg wrapping path.
 - **Wrapped lambda parameter list (TDR-022):** when a parenthesized lambda's formal parameter list itself wraps (multi-parameter list that does not fit), the closing `) ->` always lands on its own line aligned to the opener `(` column — same shape as a wrapped declaration parameter list — **regardless of `closingParenOnNewLine`**. Formal parameters cannot trail off the end of a long line because the `->` arrow needs to read as a continuation marker; pinning the closer to the opener column matches the general Rule 8 placement and keeps the param-list shape consistent with constructor/method declarations.
