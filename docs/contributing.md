@@ -63,14 +63,14 @@ These substeps use **your GitHub account** (or a dedicated **machine user** — 
 2. **Resource owner:** your account (or the org that owns `prince-of-space`, if the token must be org-scoped — match where the repo lives).
 3. **Repository access:** **Only select repositories**, then pick **`agustafson/prince-of-space`** (adjust if the repo path differs).
 4. **Permissions → Repository permissions:**
-   - **Contents:** **Read and write** (required for `git push`).
-   - **Pull requests:** **Read and write** (required to approve Dependabot PRs — see below).
-   - Leave everything else **No access** unless you know you need it (least privilege).
+    - **Contents:** **Read and write** (required for `git push`).
+    - **Pull requests:** **Read and write** (required to approve Dependabot PRs — see below).
+    - Leave everything else **No access** unless you know you need it (least privilege).
 5. **Expiration:** choose something you can rotate (e.g. 90 days or 1 year). Put a calendar reminder to regenerate and update the secret before expiry.
 6. **Generate** and **copy the token once** (GitHub will not show it again).
 7. In the repo: **Settings → Secrets and variables → Actions → New repository secret**.
-   - **Name:** `GH_ACTIONS_PUSH_TOKEN` (must match exactly — workflows reference this name).
-   - **Value:** paste the token → **Add secret**.
+    - **Name:** `GH_ACTIONS_PUSH_TOKEN` (must match exactly — workflows reference this name).
+    - **Value:** paste the token → **Add secret**.
 
 After the next workflow run, checkout uses this token, so **git operations run as the PAT owner’s account** (committer/app identity depends on git config in the workflow; your README workflows set `user.name` / `user.email` for `github-actions[bot]` for display only — the **authentication** is still the PAT).
 
@@ -91,9 +91,9 @@ next apply.
 1. Open the **ruleset** that targets **`main`** (or `refs/heads/main` / default branch).
 2. Find **Bypass list** (wording may be **Bypass actors** or **Add bypass** depending on UI version).
 3. **Add bypass** and choose an actor type GitHub offers — commonly:
-   - **Repository role** → e.g. **Admin** (only if the PAT user is admin — avoid if you use your normal user and do not want automation tied to admin), or
-   - **Team** (if the PAT user is only in a team you add to bypass), or
-   - Most directly for a **personal PAT:** add the **user account** that owns the PAT if the UI lets you pick **People** / **Repository collaborator** (exact labels vary).
+    - **Repository role** → e.g. **Admin** (only if the PAT user is admin — avoid if you use your normal user and do not want automation tied to admin), or
+    - **Team** (if the PAT user is only in a team you add to bypass), or
+    - Most directly for a **personal PAT:** add the **user account** that owns the PAT if the UI lets you pick **People** / **Repository collaborator** (exact labels vary).
 4. Set **Bypass mode** to **Always** (not only “on pull request”) if you need **direct commits** to `main`.
 5. Record the actor in `.github/rulesets/main.json`'s `bypass_actors` and apply the checked-in
    configuration with the script above.

@@ -93,9 +93,9 @@ Before triggering the workflow, verify:
 - [ ] Commits/PR titles since the last release follow Conventional Commits so Nyx can generate accurate changelog entries
 - [ ] All commits since the last tag follow [Conventional Commits](https://www.conventionalcommits.org/)
       so Nyx can derive the correct next version:
-  - `feat:` → minor bump (`0.1.x` → `0.2.0`)
-  - `fix:` → patch bump (`0.1.0` → `0.1.1`)
-  - `feat!:` or `BREAKING CHANGE:` in footer → major bump
+    - `feat:` → minor bump (`0.1.x` → `0.2.0`)
+    - `fix:` → patch bump (`0.1.0` → `0.1.1`)
+    - `feat!:` or `BREAKING CHANGE:` in footer → major bump
 
 ---
 
@@ -176,6 +176,7 @@ full release.
 3. Click **Run workflow**
 
 The workflow will:
+
 1. Infer the next version from git tags + conventional commits (see below)
 2. Run the full test suite
 3. Build and GPG-sign all artifacts (`core`, `spotless`, `core-bundled`, `cli`) into the local staging directory
