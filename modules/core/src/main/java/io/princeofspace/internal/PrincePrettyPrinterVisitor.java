@@ -820,7 +820,7 @@ final class PrincePrettyPrinterVisitor extends DefaultPrettyPrinterVisitor {
     }
 
     private void printElseHeader(Position thenEnd, Statement branch, CommentUtils.ElseBranchComments comments, Void arg) {
-        List<Comment> before = comments.before();
+        List<Comment> before = comments.before;
         int trailing = 0;
         while (trailing < before.size() && before.get(trailing).getBegin().orElseThrow().line == thenEnd.line) {
             trailing++;
@@ -834,8 +834,8 @@ final class PrincePrettyPrinterVisitor extends DefaultPrettyPrinterVisitor {
             endedLine = true;
         }
 
-        Position keyword = comments.keyword();
-        List<Comment> after = comments.after();
+        Position keyword = comments.keyword;
+        List<Comment> after = comments.after;
         // Move line-breaking labels before the keyword so the branch starts with "else if" or "else {".
         boolean moveAfter = !after.isEmpty() && (branch.getBegin().orElseThrow().line != keyword.line
                 || after.stream().anyMatch(LineComment.class::isInstance));

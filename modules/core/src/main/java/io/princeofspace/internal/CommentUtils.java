@@ -74,7 +74,17 @@ final class CommentUtils {
     private static final DataKey<ElseBranchComments> ELSE_BRANCH_COMMENTS = new DataKey<>() {};
     private static final DataKey<ConditionalComments> CONDITIONAL_COMMENTS = new DataKey<>() {};
 
-    record ElseBranchComments(Position keyword, List<Comment> before, List<Comment> after) {}
+    static final class ElseBranchComments {
+        final Position keyword;
+        final List<Comment> before;
+        final List<Comment> after;
+
+        ElseBranchComments(Position keyword, List<Comment> before, List<Comment> after) {
+            this.keyword = keyword;
+            this.before = before;
+            this.after = after;
+        }
+    }
 
     static final class ConditionalComments {
         final List<Comment> beforeQuestion;
