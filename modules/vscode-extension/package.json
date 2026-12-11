@@ -3,7 +3,7 @@
   "displayName": "Prince of Space",
   "description": "Format Java with the Prince of Space formatter (CLI subprocess).",
   "version": "0.1.0",
-  "publisher": "agustafson",
+  "publisher": "space-format",
   "repository": {
     "type": "git",
     "url": "https://github.com/space-format/prince-of-space.git",
