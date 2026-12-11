@@ -807,7 +807,7 @@ public class FormatterShowcase
 
     public int scenario65ClassicIntSwitch(int scenario65StatusCode) {
         switch (scenario65StatusCode) {
-            case 100:
+            case 100: // Continue
                 return 1;
             case 200:
                 return 2;
