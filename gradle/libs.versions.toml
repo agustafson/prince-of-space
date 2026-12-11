@@ -26,6 +26,7 @@ spotbugs-annotations = "4.10.5"
 spotbugs-gradle = "6.5.13"
 spotless = "8.10.4"
 spotless-lib = "4.5.0"
+tabletest = "1.2.2"
 test-logger = "4.0.0"
 
 [libraries]
@@ -51,6 +52,7 @@ slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
 spotbugs-annotations = { module = "com.github.spotbugs:spotbugs-annotations", version.ref = "spotbugs-annotations" }
 spotless-lib = { module = "com.diffplug.spotless:spotless-lib", version.ref = "spotless-lib" }
 spotless-lib-extra = { module = "com.diffplug.spotless:spotless-lib-extra", version.ref = "spotless-lib" }
+tabletest-junit = { module = "org.tabletest:tabletest-junit", version.ref = "tabletest" }
 
 [plugins]
 errorprone = { id = "net.ltgt.errorprone", version.ref = "errorprone-plugin" }
