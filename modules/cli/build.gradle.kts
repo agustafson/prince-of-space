@@ -97,8 +97,8 @@ publishing {
                     }
                 }
                 scm {
-                    connection.set("scm:git:git://github.com/space-format/prince-of-space.git")
-                    developerConnection.set("scm:git:ssh://git@github.com:space-format/prince-of-space.git")
+                    connection.set("scm:git:https://github.com/space-format/prince-of-space.git")
+                    developerConnection.set("scm:git:ssh://git@github.com/space-format/prince-of-space.git")
                     url.set("https://github.com/space-format/prince-of-space")
                 }
                 // Use XmlProvider.asElement() (W3C DOM), not Groovy Node — avoids Node/NodeList quirks.

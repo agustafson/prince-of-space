@@ -72,8 +72,8 @@ publishing {
                     }
                 }
                 scm {
-                    connection.set("scm:git:git://github.com/space-format/prince-of-space.git")
-                    developerConnection.set("scm:git:ssh://git@github.com:space-format/prince-of-space.git")
+                    connection.set("scm:git:https://github.com/space-format/prince-of-space.git")
+                    developerConnection.set("scm:git:ssh://git@github.com/space-format/prince-of-space.git")
                     url.set("https://github.com/space-format/prince-of-space")
                 }
             }
