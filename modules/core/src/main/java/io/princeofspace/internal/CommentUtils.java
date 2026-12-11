@@ -64,6 +64,7 @@ final class CommentUtils {
     private static final DataKey<NavigableSet<Position>> SOURCE_COMMENT_STARTS = new DataKey<>() {};
     private static final DataKey<List<Comment>> SEMICOLON_SUFFIX = new DataKey<>() {};
     private static final DataKey<List<Comment>> STATEMENT_ENDING = new DataKey<>() {};
+    private static final DataKey<List<Comment>> CASE_LABEL_SUFFIX = new DataKey<>() {};
     private static final DataKey<List<Comment>> CHAIN_DOT_PREFIX = new DataKey<>() {};
     private static final DataKey<List<Comment>> CHAIN_RECEIVER_TRAILING = new DataKey<>() {};
     private static final DataKey<List<Comment>> CHAIN_DOT_SUFFIX = new DataKey<>() {};
@@ -888,17 +889,20 @@ final class CommentUtils {
                 .orElseGet(List::of);
     }
 
-    /** Keeps final-case comments inside the switch rather than after its closing brace. */
-    static void normaliseFinalSwitchEntryComments(Node root) {
+    /** Keeps case-label suffixes with their labels and final comments inside the switch. */
+    static void normaliseSwitchEntryComments(Node root) {
         for (SwitchStmt statement : root.findAll(SwitchStmt.class)) {
-            normaliseFinalSwitchEntryComments(root, statement, statement.getEntries());
+            normaliseSwitchEntryComments(root, statement, statement.getEntries());
         }
         for (SwitchExpr expression : root.findAll(SwitchExpr.class)) {
-            normaliseFinalSwitchEntryComments(root, expression, expression.getEntries());
+            normaliseSwitchEntryComments(root, expression, expression.getEntries());
         }
     }
 
-    private static void normaliseFinalSwitchEntryComments(Node root, Node owner, NodeList<SwitchEntry> entries) {
+    private static void normaliseSwitchEntryComments(Node root, Node owner, NodeList<SwitchEntry> entries) {
+        for (SwitchEntry entry : entries) {
+            captureCaseLabelSuffix(owner, entry);
+        }
         if (entries.isEmpty() || owner.getEnd().isEmpty()) {
             return;
         }
@@ -910,6 +914,35 @@ final class CommentUtils {
                 last.addOrphanComment(comment);
             }
         }
+    }
+
+    private static void captureCaseLabelSuffix(Node owner, SwitchEntry entry) {
+        if (entry.getType() != SwitchEntry.Type.STATEMENT_GROUP) {
+            return;
+        }
+        var statements = entry.getStatements();
+        var delimiter = statements.isEmpty() ? entry.getTokenRange().map(range -> range.getEnd())
+                : statements.get(0).getTokenRange().flatMap(range -> previousCodeToken(range.getBegin()));
+        if (delimiter.isEmpty() || !delimiter.orElseThrow().getText().equals(":")) {
+            return;
+        }
+        JavaToken colon = delimiter.orElseThrow();
+        var token = colon.getNextToken();
+        while (token.isPresent() && token.orElseThrow().getCategory().isWhitespaceButNotEndOfLine()) {
+            token = token.orElseThrow().getNextToken();
+        }
+        if (token.isPresent() && token.orElseThrow().getText().startsWith("//") && colon.getRange().isPresent()) {
+            // JavaParser can attach a comment after ':' to the label expression or the next entry.
+            Position end = colon.getRange().orElseThrow().end;
+            List<Comment> suffix = takeCommentsBetween(owner, end, new Position(end.line + 1, 1));
+            if (!suffix.isEmpty()) {
+                entry.setData(CASE_LABEL_SUFFIX, suffix);
+            }
+        }
+    }
+
+    static List<Comment> takeCaseLabelSuffix(SwitchEntry entry) {
+        return takeCapturedComments(entry, CASE_LABEL_SUFFIX);
     }
 
     /** A comment after a grouped operand belongs after its closing parenthesis. */

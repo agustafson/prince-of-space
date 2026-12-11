@@ -176,7 +176,7 @@ final class PrincePrettyPrinterVisitor extends DefaultPrettyPrinterVisitor {
         CommentUtils.normaliseCallCommentOwners(n);
         CommentUtils.normaliseEmptyFormalParameterComments(n);
         CommentUtils.normaliseAnnotationCommentOwners(n);
-        CommentUtils.normaliseFinalSwitchEntryComments(n);
+        CommentUtils.normaliseSwitchEntryComments(n);
         CommentUtils.normaliseEnclosedExpressionSuffixComments(n);
         CommentUtils.normaliseOperatorCommentOwners(n);
         inlineBlockComments.collect(n);
@@ -1699,6 +1699,16 @@ final class PrincePrettyPrinterVisitor extends DefaultPrettyPrinterVisitor {
         printComment(entry.getComment(), arg);
         boolean colonStyle = entry.getType() == SwitchEntry.Type.STATEMENT_GROUP;
         NodeList<Expression> labels = entry.getLabels();
+        List<Comment> suffix = CommentUtils.takeCaseLabelSuffix(entry);
+        if (!suffix.isEmpty()) {
+            Comment comment = suffix.get(0);
+            printer.print(""); // Materialise the indent before measuring the label.
+            int suffixWidth = 1 + comment.getHeader().length() + comment.getContent().stripTrailing().length();
+            if (ctx.wouldExceedLineLength(caseLabelWidth(entry) + suffixWidth)) {
+                printComment(Optional.of(comment), arg);
+                suffix = List.of();
+            }
+        }
         if (isNullOrEmpty(labels)) {
             printer.print("default");
         } else {
@@ -1710,6 +1720,7 @@ final class PrincePrettyPrinterVisitor extends DefaultPrettyPrinterVisitor {
         }
         entry.getGuard().ifPresent(guard -> printSwitchWhenGuard(guard, arg));
         printer.print(colonStyle ? ":" : " ->");
+        printTrailingComments(suffix);
         NodeList<Statement> stmts = entry.getStatements();
         if (stmts == null || stmts.isEmpty()) {
             printer.println();
@@ -1738,6 +1749,24 @@ final class PrincePrettyPrinterVisitor extends DefaultPrettyPrinterVisitor {
         }
         printOrphanCommentsEnding(entry);
         printer.unindent();
+    }
+
+    private int caseLabelWidth(SwitchEntry entry) {
+        NodeList<Expression> labels = entry.getLabels();
+        if (labels.isEmpty()) {
+            return "default:".length();
+        }
+        int width = "case :".length() + 2 * (labels.size() - 1);
+        for (Expression label : labels) {
+            width += WidthMeasurer.flatWidth(label, fmt);
+        }
+        if (entry.isDefault()) {
+            width += ", default".length();
+        }
+        if (entry.getGuard().isPresent()) {
+            width += SWITCH_GUARD_KEYWORD_WIDTH + WidthMeasurer.flatWidth(entry.getGuard().orElseThrow(), fmt);
+        }
+        return width;
     }
 
 }

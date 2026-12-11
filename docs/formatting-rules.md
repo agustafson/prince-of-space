@@ -11,6 +11,8 @@ Inline block comments carry placement intent: `null /* serviceName */,` likely e
 
 Comment groups retain their order and each comment appears once, including repeated identical comments. Comments inside a call stay beside their argument. A lone trailing line comment may move above its own statement or declaration; mixed suffix groups stay together after the semicolon.
 
+A line comment after a switch label's `:`, such as `case 200: // OK`, stays on the label's line when it fits. A longer comment goes above the label.
+
 Java launcher scripts can start with a `#!` header. The formatter preserves its contents, then emits LF and the
 formatted Java body. Blank lines between the header and the body are removed. JBang `///usr/bin/env` launchers,
 directives such as `//DEPS`, and Markdown Javadoc contents are preserved. See TDR-032.
