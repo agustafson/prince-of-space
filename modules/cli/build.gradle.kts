@@ -83,7 +83,7 @@ publishing {
                 name.set("prince-of-space-cli")
                 description.set("Self-contained CLI for prince-of-space; runnable via `java -jar` and " +
                     "intended for invocation from external tools (e.g. Maven's Spotless nativeCmd step)")
-                url.set("https://github.com/agustafson/prince-of-space")
+                url.set("https://github.com/space-format/prince-of-space")
                 licenses {
                     license {
                         name.set("The Apache License, Version 2.0")
@@ -97,9 +97,9 @@ publishing {
                     }
                 }
                 scm {
-                    connection.set("scm:git:git://github.com/agustafson/prince-of-space.git")
-                    developerConnection.set("scm:git:ssh://git@github.com:prince-of-space/prince-of-space.git")
-                    url.set("https://github.com/agustafson/prince-of-space")
+                    connection.set("scm:git:git://github.com/space-format/prince-of-space.git")
+                    developerConnection.set("scm:git:ssh://git@github.com:space-format/prince-of-space.git")
+                    url.set("https://github.com/space-format/prince-of-space")
                 }
                 // Use XmlProvider.asElement() (W3C DOM), not Groovy Node — avoids Node/NodeList quirks.
                 withXml {

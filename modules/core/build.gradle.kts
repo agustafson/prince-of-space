@@ -140,7 +140,7 @@ publishing {
             pom {
                 name.set("prince-of-space-core")
                 description.set("Deterministic Java source formatter (core library)")
-                url.set("https://github.com/agustafson/prince-of-space")
+                url.set("https://github.com/space-format/prince-of-space")
                 licenses {
                     license {
                         name.set("The Apache License, Version 2.0")
@@ -154,9 +154,9 @@ publishing {
                     }
                 }
                 scm {
-                    connection.set("scm:git:git://github.com/agustafson/prince-of-space.git")
-                    developerConnection.set("scm:git:ssh://git@github.com:prince-of-space/prince-of-space.git")
-                    url.set("https://github.com/agustafson/prince-of-space")
+                    connection.set("scm:git:git://github.com/space-format/prince-of-space.git")
+                    developerConnection.set("scm:git:ssh://git@github.com:space-format/prince-of-space.git")
+                    url.set("https://github.com/space-format/prince-of-space")
                 }
             }
         }

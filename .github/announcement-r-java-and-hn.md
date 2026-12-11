@@ -20,11 +20,11 @@ Optional extras if you still have room: `code-style`, `ast`, `open-source`, `apa
 
 **Prince of Space 0.1.0** is the first public release on Maven Central under `io.github.agustafson`. **Subsequent releases** use Maven groupId **`io.github.agustafson.princeofspace`** (register with Sonatype before publishing).
 
-**Artifacts:** `prince-of-space-core`, `prince-of-space-spotless`, `prince-of-space-bundled` — see [README](https://github.com/agustafson/prince-of-space#artifacts-maven-central) for coordinates.
+**Artifacts:** `prince-of-space-core`, `prince-of-space-spotless`, `prince-of-space-bundled` — see [README](https://github.com/space-format/prince-of-space#artifacts-maven-central) for coordinates.
 
 **Highlights:** opinionated Java formatter (Prettier/ktlint-style), eight config knobs, idempotent output, Java 8–25+ sources, Spotless `FormatterStep`, IntelliJ plugin, CLI, VS Code extension.
 
-Full changelog: [CHANGELOG.md](https://github.com/agustafson/prince-of-space/blob/main/CHANGELOG.md).
+Full changelog: [CHANGELOG.md](https://github.com/space-format/prince-of-space/blob/main/CHANGELOG.md).
 
 ---
 
@@ -44,7 +44,7 @@ Alternative shorter:
 
 You can post this as a reply to your own thread so the thread has context:
 
-> Source and docs: https://github.com/agustafson/prince-of-space
+> Source and docs: https://github.com/space-format/prince-of-space
 > Maven coordinates (0.1.0): `io.github.agustafson:prince-of-space-core:0.1.0` (also `prince-of-space-spotless`, `prince-of-space-bundled`). Newer releases: `io.github.agustafson.princeofspace`.
 > Philosophy: strong defaults, minimal configuration (vs hundreds of IDE knobs). Happy to answer questions or take feedback.
 
@@ -67,7 +67,7 @@ I’ve published **Prince of Space**, a Java source formatter we’ve been build
 
 **Integrations:** library API, **Spotless** (`PrinceOfSpaceStep`), **IntelliJ** plugin, **CLI** shadow jar, **VS Code** extension (via CLI).
 
-Repo + README with Gradle/Maven snippets: https://github.com/agustafson/prince-of-space
+Repo + README with Gradle/Maven snippets: https://github.com/space-format/prince-of-space
 
 I’m not trying to replace every team’s IntelliJ preset overnight, but if you’ve wanted something **publishable and scriptable** with fewer philosophical degrees of freedom, this might be worth a look. Feedback and issues welcome.
 
