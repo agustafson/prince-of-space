@@ -1,5 +1,26 @@
 # Contributing
 
+## Fork and pull request workflow
+
+1. Fork [`space-format/prince-of-space`](https://github.com/space-format/prince-of-space) into your GitHub account.
+2. Replace `YOUR_GITHUB_HANDLE` with your handle, then clone your fork and add the organization repository as `upstream`:
+
+   ```bash
+   git clone https://github.com/YOUR_GITHUB_HANDLE/prince-of-space.git
+   cd prince-of-space
+   git remote add upstream https://github.com/space-format/prince-of-space.git
+   git fetch upstream
+   git switch -c topic-branch upstream/main
+   ```
+
+3. Make and commit your changes on `topic-branch`, then push it to your fork (`origin`):
+
+   ```bash
+   git push --set-upstream origin topic-branch
+   ```
+
+4. Open a pull request from `YOUR_GITHUB_HANDLE:topic-branch` to `space-format/prince-of-space:main`.
+
 ## Conventional Commits
 
 Use [Conventional Commits](https://www.conventionalcommits.org/) so release version inference (Nyx) and changelogs stay consistent.

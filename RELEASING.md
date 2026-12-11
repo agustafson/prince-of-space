@@ -7,16 +7,37 @@ This document describes the full release process. The release workflow
 (`.github/workflows/release.yml`) automates most steps — this file exists so that
 a human or agent can understand, verify, and if necessary recover from any step.
 
+## Maven coordinate migration
+
+The move to the organization-owned Maven namespace changes the Maven `groupId`
+once. Releases never publish both groups.
+
+1. Before transferring the repository, publish the final patch under
+   `io.github.agustafson.princeofspace`.
+2. Transfer the repository to the organization, then merge the single-group
+   migration change. It updates the Gradle `group`, publication metadata, release
+   workflow, and checks to `io.github.space-format.prince-of-space`. Keep Java
+   packages under `io.princeofspace.*` unchanged.
+3. Verify the new namespace in Sonatype Central, then publish the first release
+   under the new group only. Do not publish until the migration change is merged
+   and the namespace is verified.
+4. After the new artifacts are available on Maven Central, publish one POM-only
+   release under the old group with relocation entries pointing to the new group.
+   This is a one-time forward migration signal; existing published versions are
+   not rewritten. Do not schedule further old-group releases or a six-month
+   tombstone.
+
+Obtain the required maintainer approval separately for each transfer and release.
+
 ## Prerequisites (one-time setup)
 
 ### 1. Register a Sonatype Central Portal account
 
-Go to <https://central.sonatype.com> and sign in with your GitHub account (`agustafson`).
-Register the namespace `io.github.agustafson.princeofspace`:
-
-- **Namespace:** `io.github.agustafson.princeofspace`
-- **Verification:** Sonatype creates a temporary GitHub repository under your personal
-  account; you verify by confirming the repo exists.
+Go to <https://central.sonatype.com> and sign in with an account authorized to publish
+the group used for the release. Before migration, the group is
+`io.github.agustafson.princeofspace`; after the single-group migration change, it is
+`io.github.space-format.prince-of-space`. Verify the new namespace before its first
+publication, and do not assume one account token can publish both groups.
 
 After verification, generate a **User Token** (account → Generate User Token). Store
 the token — it is the value for `SONATYPE_CENTRAL_TOKEN`.
@@ -235,7 +256,11 @@ a bugfix → `fix` or `feat`. Mis-labeling work blurs the changelog and understa
 
 ## What is published to Maven Central
 
-Four artifacts are published under `io.github.agustafson.princeofspace`:
+The release workflow publishes four artifacts under exactly one group, configured
+by the project for the current migration stage. Before the migration change, that
+is `io.github.agustafson.princeofspace`; after it, that is
+`io.github.space-format.prince-of-space`. Do not configure a release to publish both
+groups. Java packages remain under `io.princeofspace.*`:
 
 | Artifact ID | Description |
 |-------------|-------------|
