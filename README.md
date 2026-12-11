@@ -5,7 +5,7 @@
 <img src="docs/images/prince-of-space.jpg" alt="Prince of Space" align="right" width="140">
 
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.agustafson.princeofspace/prince-of-space-core.svg?label=Maven%20Central)](https://central.sonatype.com/artifact/io.github.agustafson.princeofspace/prince-of-space-core)
-[![CI](https://github.com/agustafson/prince-of-space/actions/workflows/ci.yml/badge.svg)](https://github.com/agustafson/prince-of-space/actions/workflows/ci.yml)
+[![CI](https://github.com/space-format/prince-of-space/actions/workflows/ci.yml/badge.svg)](https://github.com/space-format/prince-of-space/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
 A simple, configurable Java code formatter which produces well-arranged code. ([`io.github.agustafson.princeofspace`](https://central.sonatype.com/namespace/io.github.agustafson.princeofspace)).
@@ -335,7 +335,7 @@ Group ID: **`io.github.agustafson.princeofspace`**. Published versions appear on
 | `prince-of-space-core` | `io.github.agustafson.princeofspace:prince-of-space-core:2.4.1` | Default — small footprint; JavaParser + SLF4J as normal transitives |
 | `prince-of-space-bundled` | `io.github.agustafson.princeofspace:prince-of-space-bundled:2.4.1` | Single fat JAR, dependencies relocated — no classpath clashes |
 | `prince-of-space-spotless` | `io.github.agustafson.princeofspace:prince-of-space-spotless:2.4.1` | Spotless `FormatterStep` (`PrinceOfSpaceStep`) for **Gradle only** — for Spotless Gradle plugin versions older than 8.9.0, or programmatic `FormatterConfig` composition; see "Spotless (Gradle)" above. Not usable from Maven POM configuration. |
-| `prince-of-space-cli` | `io.github.agustafson.princeofspace:prince-of-space-cli:2.4.1` | Self-contained CLI jar (`java -jar ... --stdin`); used by the `nativeCmd` fallback for Spotless Maven plugin versions older than 3.9.0 (see "Spotless (Maven)" above). Same artifact is also attached to [GitHub Releases](https://github.com/agustafson/prince-of-space/releases) |
+| `prince-of-space-cli` | `io.github.agustafson.princeofspace:prince-of-space-cli:2.4.1` | Self-contained CLI jar (`java -jar ... --stdin`); used by the `nativeCmd` fallback for Spotless Maven plugin versions older than 3.9.0 (see "Spotless (Maven)" above). Same artifact is also attached to [GitHub Releases](https://github.com/space-format/prince-of-space/releases) |
 
 ## Non-goals
 

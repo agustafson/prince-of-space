@@ -6,7 +6,7 @@
   "publisher": "agustafson",
   "repository": {
     "type": "git",
-    "url": "https://github.com/agustafson/prince-of-space.git",
+    "url": "https://github.com/space-format/prince-of-space.git",
     "directory": "modules/vscode-extension"
   },
   "license": "Apache-2.0",

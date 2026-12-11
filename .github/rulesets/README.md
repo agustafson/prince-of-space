@@ -20,7 +20,7 @@ cannot satisfy it. See [`.github/maintainer-check/README.md`](../maintainer-chec
 Apply the checked-in configuration after editing it:
 
 ```bash
-scripts/apply-main-ruleset.sh agustafson/prince-of-space
+scripts/apply-main-ruleset.sh space-format/prince-of-space
 ```
 
 This requires the GitHub CLI (`gh`) to be authenticated as an account with permission to manage

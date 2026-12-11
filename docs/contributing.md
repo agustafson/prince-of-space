@@ -60,8 +60,10 @@ Use the two steps below when you need **direct pushes** to `main` from automatio
 These substeps use **your GitHub account** (or a dedicated **machine user** — same flow, but every mention of “you” is that account).
 
 1. Open **GitHub → your avatar (top right) → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
-2. **Resource owner:** your account (or the org that owns `prince-of-space`, if the token must be org-scoped — match where the repo lives).
-3. **Repository access:** **Only select repositories**, then pick **`agustafson/prince-of-space`** (adjust if the repo path differs).
+2. **Resource owner:** the **`space-format` organization**, which owns this repository.
+   The organization must allow fine-grained personal access tokens and may require an
+   organization owner to approve the request.
+3. **Repository access:** **Only select repositories**, then pick **`space-format/prince-of-space`** (adjust if the repo path differs).
 4. **Permissions → Repository permissions:**
     - **Contents:** **Read and write** (required for `git push`).
     - **Pull requests:** **Read and write** (required to approve Dependabot PRs — see below).

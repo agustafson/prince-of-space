@@ -28,12 +28,12 @@ named `maintainer-approval` still appears on the pull request, attributed to
 The publisher app needs exactly one permission — **Checks: read and write** — and is
 installed only on this repository. No webhooks, no events, no other permissions.
 
-1. Open the prefilled registration form (checks write only, private to your account):
-   <https://github.com/settings/apps/new?name=prince-of-space%20trusted%20publisher&description=Publishes%20the%20protected%20maintainer%20approval%20check%20for%20prince-of-space&url=https%3A%2F%2Fgithub.com%2Fagustafson%2Fprince-of-space&checks=write&public=false>
+1. Open the prefilled registration form (checks write only, private to the space-format organization):
+   <https://github.com/organizations/space-format/settings/apps/new?name=prince-of-space%20trusted%20publisher&description=Publishes%20the%20protected%20maintainer%20approval%20check%20for%20prince-of-space&url=https%3A%2F%2Fgithub.com%2Fspace-format%2Fprince-of-space&checks=write&public=false>
 2. Click **Create GitHub App**, then under **Private keys** click **Generate a private
    key**; a `.pem` file downloads.
-3. On the app's **Install App** page, install it on your account for **only this
-   repository**.
+3. On the app's **Install App** page, install it on the **space-format organization**
+   for **only this repository**.
 4. In this repository: **Settings → Environments → New environment**, name it
    `maintainer-check`. Under **Deployment branches and tags** choose **Selected
    branches and tags** and add the pattern `main`. This is the credential boundary:
@@ -174,7 +174,7 @@ When the maintainer policy becomes enforceable, add to
 }
 ```
 
-…and apply it with `scripts/apply-main-ruleset.sh agustafson/prince-of-space` (see
+…and apply it with `scripts/apply-main-ruleset.sh space-format/prince-of-space` (see
 `.github/rulesets/README.md`). The `integration_id` is what makes same-named
 GitHub Actions jobs unable to satisfy the requirement; without it the binding
 protects nothing. The publisher app's numeric id equals the value stored in
