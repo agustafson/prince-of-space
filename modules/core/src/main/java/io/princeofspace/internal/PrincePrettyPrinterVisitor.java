@@ -17,6 +17,7 @@ import com.github.javaparser.ast.body.VariableDeclarator;
 import com.github.javaparser.ast.comments.BlockComment;
 import com.github.javaparser.ast.comments.Comment;
 import com.github.javaparser.ast.comments.LineComment;
+import com.github.javaparser.ast.comments.MarkdownComment;
 import com.github.javaparser.ast.expr.AnnotationExpr;
 import com.github.javaparser.ast.expr.ArrayInitializerExpr;
 import com.github.javaparser.ast.expr.AssignExpr;
@@ -178,7 +179,7 @@ final class PrincePrettyPrinterVisitor extends DefaultPrettyPrinterVisitor {
         CommentUtils.normaliseAnnotationCommentOwners(n);
         CommentUtils.normaliseFinalSwitchEntryComments(n);
         CommentUtils.normaliseEnclosedExpressionSuffixComments(n);
-        CommentUtils.normaliseOperatorCommentOwners(n);
+        CommentUtils.normaliseOperatorAndIfCommentOwners(n);
         inlineBlockComments.collect(n);
         super.visit(n, arg);
     }
@@ -329,16 +330,21 @@ final class PrincePrettyPrinterVisitor extends DefaultPrettyPrinterVisitor {
                     printer.println();
                 }
                 ctx.printCont();
-                printer.print(comment.getHeader());
+                separator = "";
+            }
+            if (comment instanceof MarkdownComment) {
+                printer.print(separator);
+                printComment(Optional.of(comment), null);
+                endedLine = true;
             } else {
                 printer.print(separator + comment.getHeader());
-            }
-            printer.print(comment instanceof LineComment
-                    ? comment.getContent().stripTrailing() : comment.getContent());
-            printer.print(comment.getFooter());
-            endedLine = comment instanceof LineComment;
-            if (endedLine) {
-                printer.println();
+                printer.print(comment instanceof LineComment
+                        ? comment.getContent().stripTrailing() : comment.getContent());
+                printer.print(comment.getFooter());
+                endedLine = comment instanceof LineComment;
+                if (endedLine) {
+                    printer.println();
+                }
             }
             leftEnd = comment.getEnd().orElseThrow();
             separator = " ";
@@ -792,7 +798,8 @@ final class PrincePrettyPrinterVisitor extends DefaultPrettyPrinterVisitor {
     @Override
     public void visit(IfStmt n, Void arg) {
         List<Comment> suffix = CommentUtils.takeOperatorSuffix(n);
-        if (suffix.isEmpty() && !CommentUtils.hasBeforeClosingParenComments(n)) {
+        var branchComments = CommentUtils.takeElseBranchComments(n);
+        if (suffix.isEmpty() && !CommentUtils.hasBeforeClosingParenComments(n) && branchComments.isEmpty()) {
             super.visit(n, arg);
             return;
         }
@@ -809,9 +816,49 @@ final class PrincePrettyPrinterVisitor extends DefaultPrettyPrinterVisitor {
         }
         n.getThenStmt().accept(this, arg);
         n.getElseStmt().ifPresent(statement -> {
-            printer.print(" else ");
+            if (branchComments.isPresent()) {
+                printElseHeader(n.getThenStmt().getEnd().orElseThrow(), branchComments.orElseThrow(), arg);
+            } else {
+                printer.print(" else ");
+            }
             statement.accept(this, arg);
         });
+    }
+
+    private void printElseHeader(Position thenEnd, CommentUtils.ElseBranchComments comments, Void arg) {
+        List<Comment> before = comments.before;
+        int trailing = 0;
+        while (trailing < before.size() && before.get(trailing).getBegin().orElseThrow().line == thenEnd.line) {
+            trailing++;
+        }
+        boolean endedLine = printOperatorComments(before.subList(0, trailing), thenEnd, false, " ");
+        if (trailing < before.size()) {
+            if (!endedLine) {
+                printer.println();
+            }
+            before.subList(trailing, before.size()).forEach(comment -> printComment(Optional.of(comment), arg));
+            endedLine = true;
+        }
+
+        Position keyword = comments.keyword;
+        List<Comment> after = comments.after;
+        // Move line-breaking labels before the keyword so the branch starts with "else if" or "else {".
+        boolean moveAfter = after.stream().anyMatch(comment -> comment instanceof LineComment
+                || comment instanceof MarkdownComment || comment.getEnd().orElseThrow().line != keyword.line);
+        boolean keywordStartsNewLine = !before.isEmpty()
+                && before.get(before.size() - 1).getEnd().orElseThrow().line < keyword.line;
+        if (!endedLine && (moveAfter || keywordStartsNewLine)) {
+            printer.println();
+            endedLine = true;
+        }
+        if (moveAfter) {
+            after.forEach(comment -> printComment(Optional.of(comment), arg));
+        }
+        printer.print(endedLine ? "else" : " else");
+        if (!moveAfter) {
+            printOperatorComments(after, keyword, false, " ");
+        }
+        printer.print(" ");
     }
 
     @Override

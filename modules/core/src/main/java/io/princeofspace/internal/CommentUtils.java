@@ -71,7 +71,20 @@ final class CommentUtils {
     private static final DataKey<List<Comment>> SELECTOR_SUFFIX = new DataKey<>() {};
     private static final DataKey<List<Comment>> OPERATOR_SUFFIX = new DataKey<>() {};
     private static final DataKey<List<Comment>> BEFORE_CLOSING_PAREN = new DataKey<>() {};
+    private static final DataKey<ElseBranchComments> ELSE_BRANCH_COMMENTS = new DataKey<>() {};
     private static final DataKey<ConditionalComments> CONDITIONAL_COMMENTS = new DataKey<>() {};
+
+    static final class ElseBranchComments {
+        final Position keyword;
+        final List<Comment> before;
+        final List<Comment> after;
+
+        ElseBranchComments(Position keyword, List<Comment> before, List<Comment> after) {
+            this.keyword = keyword;
+            this.before = before;
+            this.after = after;
+        }
+    }
 
     static final class ConditionalComments {
         final List<Comment> beforeQuestion;
@@ -394,13 +407,17 @@ final class CommentUtils {
     }
 
     private static List<Comment> takeCommentsBetween(Node root, Position start, Position end) {
+        return takeCommentsBetween(root, start, end, CommentUtils::isLineOrBlock);
+    }
+
+    private static List<Comment> takeCommentsBetween(Node root, Position start, Position end, Predicate<Comment> include) {
         if (!sourceGapMayContainComments(root, start, end)) {
             return List.of();
         }
         var seen = Collections.newSetFromMap(new IdentityHashMap<Comment, Boolean>());
         List<Comment> comments = new ArrayList<>(root.getAllContainedComments());
         root.getComment().ifPresent(comments::add);
-        comments.removeIf(comment -> !seen.add(comment) || !isLineOrBlock(comment)
+        comments.removeIf(comment -> !seen.add(comment) || !include.test(comment)
                 || comment.getBegin().isEmpty() || comment.getEnd().isEmpty()
                 || !comment.getBegin().orElseThrow().isAfter(start)
                 || !comment.getEnd().orElseThrow().isBefore(end));
@@ -665,8 +682,8 @@ final class CommentUtils {
         return previous;
     }
 
-    /** Keeps operator-gap comments outside the expressions to which JavaParser attaches them. */
-    static void normaliseOperatorCommentOwners(Node root) {
+    /** Keeps comments at operator and branch boundaries outside the nodes to which JavaParser attaches them. */
+    static void normaliseOperatorAndIfCommentOwners(Node root) {
         for (ConditionalExpr expression : root.findAll(ConditionalExpr.class)) {
             if (expression.getThenExpr().getTokenRange().isEmpty()
                     || expression.getElseExpr().getTokenRange().isEmpty()) {
@@ -708,7 +725,37 @@ final class CommentUtils {
             if (!comments.isEmpty()) {
                 statement.setData(OPERATOR_SUFFIX, comments);
             }
+            statement.getElseStmt().ifPresent(branch -> captureElseBranchComments(statement, branch));
         }
+    }
+
+    private static void captureElseBranchComments(IfStmt statement, Statement branch) {
+        Position thenEnd = statement.getThenStmt().getEnd().orElseThrow();
+        Position branchStart = branch.getBegin().orElseThrow();
+        // The entire gap is within the if statement's source range. Include every comment to keep their order.
+        var comments = takeCommentsBetween(statement, thenEnd, /* end= */ branchStart, comment -> true);
+        if (comments.isEmpty()) {
+            return;
+        }
+        // BraceEnforcer gives a synthetic block a range. Its first statement still owns the tokens.
+        var branchTokens = branch.getTokenRange().or(() -> branch.asBlockStmt().getStatement(0).getTokenRange());
+        var keyword = previousCodeToken(branchTokens.orElseThrow().getBegin()).orElseThrow()
+                .getRange().orElseThrow();
+        int split = 0;
+        while (split < comments.size() && comments.get(split).getEnd().orElseThrow().isBefore(keyword.begin)) {
+            split++;
+        }
+        statement.setData(ELSE_BRANCH_COMMENTS, new ElseBranchComments(keyword.end,
+                comments.subList(0, split), comments.subList(split, comments.size())));
+    }
+
+    static Optional<ElseBranchComments> takeElseBranchComments(IfStmt statement) {
+        if (!statement.containsData(ELSE_BRANCH_COMMENTS)) {
+            return Optional.empty();
+        }
+        var comments = statement.getData(ELSE_BRANCH_COMMENTS);
+        statement.removeData(ELSE_BRANCH_COMMENTS);
+        return Optional.of(comments);
     }
 
     private static Expression rightmostOperand(Expression expression) {
