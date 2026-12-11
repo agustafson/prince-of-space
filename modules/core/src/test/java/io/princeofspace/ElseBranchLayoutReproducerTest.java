@@ -153,6 +153,47 @@ class ElseBranchLayoutReproducerTest {
         assertFormatting(input, expected, singlePass);
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void keepsMarkdownAndInlineBlockCommentsInSourceOrder(boolean singlePass) {
+        String input = """
+                class T {
+                  int read(int value) {
+                    if (value == 0) {
+                      return 0;
+                    } /// first branch
+                    else /* fallback */ {
+                      return 1;
+                    }
+                  }
+                }
+                """;
+
+        assertFormatting(input, input, singlePass);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void keepsInlineBlockCommentAfterElse(boolean singlePass) {
+        String input = """
+                class T {
+                  int read(int value) {
+                    if (value == 0) {
+                      return 0;
+                    } else /* fallback */
+                    if (value == 1) {
+                      return 1;
+                    } else {
+                      return 2;
+                    }
+                  }
+                }
+                """;
+        String expected = input.replace("else /* fallback */\n    if", "else /* fallback */ if");
+
+        assertFormatting(input, expected, singlePass);
+    }
+
     private static void assertFormatting(String input, String expected, boolean singlePass) {
         Formatter formatter = new Formatter(CONFIG, singlePass);
 

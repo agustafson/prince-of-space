@@ -407,13 +407,17 @@ final class CommentUtils {
     }
 
     private static List<Comment> takeCommentsBetween(Node root, Position start, Position end) {
+        return takeCommentsBetween(root, start, end, CommentUtils::isLineOrBlock);
+    }
+
+    private static List<Comment> takeCommentsBetween(Node root, Position start, Position end, Predicate<Comment> include) {
         if (!sourceGapMayContainComments(root, start, end)) {
             return List.of();
         }
         var seen = Collections.newSetFromMap(new IdentityHashMap<Comment, Boolean>());
         List<Comment> comments = new ArrayList<>(root.getAllContainedComments());
         root.getComment().ifPresent(comments::add);
-        comments.removeIf(comment -> !seen.add(comment) || !isLineOrBlock(comment)
+        comments.removeIf(comment -> !seen.add(comment) || !include.test(comment)
                 || comment.getBegin().isEmpty() || comment.getEnd().isEmpty()
                 || !comment.getBegin().orElseThrow().isAfter(start)
                 || !comment.getEnd().orElseThrow().isBefore(end));
@@ -721,25 +725,28 @@ final class CommentUtils {
             if (!comments.isEmpty()) {
                 statement.setData(OPERATOR_SUFFIX, comments);
             }
-            statement.getElseStmt().ifPresent(branch -> captureElseBranchComments(root, statement, branch));
+            statement.getElseStmt().ifPresent(branch -> captureElseBranchComments(statement, branch));
         }
     }
 
-    private static void captureElseBranchComments(Node root, IfStmt statement, Statement branch) {
+    private static void captureElseBranchComments(IfStmt statement, Statement branch) {
         Position thenEnd = statement.getThenStmt().getEnd().orElseThrow();
         Position branchStart = branch.getBegin().orElseThrow();
-        if (!sourceGapMayContainComments(root, thenEnd, branchStart)) {
+        // The entire gap is within the if statement's source range. Include every comment to keep their order.
+        var comments = takeCommentsBetween(statement, thenEnd, /* end= */ branchStart, comment -> true);
+        if (comments.isEmpty()) {
             return;
         }
         // BraceEnforcer gives a synthetic block a range. Its first statement still owns the tokens.
         var branchTokens = branch.getTokenRange().or(() -> branch.asBlockStmt().getStatement(0).getTokenRange());
         var keyword = previousCodeToken(branchTokens.orElseThrow().getBegin()).orElseThrow()
                 .getRange().orElseThrow();
-        var before = takeCommentsBetween(root, thenEnd, keyword.begin);
-        var after = takeCommentsBetween(root, /* start= */ keyword.end, /* end= */ branchStart);
-        if (!before.isEmpty() || !after.isEmpty()) {
-            statement.setData(ELSE_BRANCH_COMMENTS, new ElseBranchComments(keyword.end, before, after));
+        int split = 0;
+        while (split < comments.size() && comments.get(split).getEnd().orElseThrow().isBefore(keyword.begin)) {
+            split++;
         }
+        statement.setData(ELSE_BRANCH_COMMENTS, new ElseBranchComments(keyword.end,
+                comments.subList(0, split), comments.subList(split, comments.size())));
     }
 
     static Optional<ElseBranchComments> takeElseBranchComments(IfStmt statement) {
