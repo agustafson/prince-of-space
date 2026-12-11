@@ -71,7 +71,10 @@ final class CommentUtils {
     private static final DataKey<List<Comment>> SELECTOR_SUFFIX = new DataKey<>() {};
     private static final DataKey<List<Comment>> OPERATOR_SUFFIX = new DataKey<>() {};
     private static final DataKey<List<Comment>> BEFORE_CLOSING_PAREN = new DataKey<>() {};
+    private static final DataKey<ElseBranchComments> ELSE_BRANCH_COMMENTS = new DataKey<>() {};
     private static final DataKey<ConditionalComments> CONDITIONAL_COMMENTS = new DataKey<>() {};
+
+    record ElseBranchComments(Position keyword, List<Comment> before, List<Comment> after) {}
 
     static final class ConditionalComments {
         final List<Comment> beforeQuestion;
@@ -665,8 +668,8 @@ final class CommentUtils {
         return previous;
     }
 
-    /** Keeps operator-gap comments outside the expressions to which JavaParser attaches them. */
-    static void normaliseOperatorCommentOwners(Node root) {
+    /** Keeps comments at operator and branch boundaries outside the nodes to which JavaParser attaches them. */
+    static void normaliseOperatorAndIfCommentOwners(Node root) {
         for (ConditionalExpr expression : root.findAll(ConditionalExpr.class)) {
             if (expression.getThenExpr().getTokenRange().isEmpty()
                     || expression.getElseExpr().getTokenRange().isEmpty()) {
@@ -708,7 +711,34 @@ final class CommentUtils {
             if (!comments.isEmpty()) {
                 statement.setData(OPERATOR_SUFFIX, comments);
             }
+            statement.getElseStmt().ifPresent(branch -> captureElseBranchComments(root, statement, branch));
         }
+    }
+
+    private static void captureElseBranchComments(Node root, IfStmt statement, Statement branch) {
+        Position thenEnd = statement.getThenStmt().getEnd().orElseThrow();
+        Position branchStart = branch.getBegin().orElseThrow();
+        if (!sourceGapMayContainComments(root, thenEnd, branchStart)) {
+            return;
+        }
+        // BraceEnforcer gives a synthetic block a range. Its first statement still owns the tokens.
+        var branchTokens = branch.getTokenRange().or(() -> branch.asBlockStmt().getStatement(0).getTokenRange());
+        var keyword = previousCodeToken(branchTokens.orElseThrow().getBegin()).orElseThrow()
+                .getRange().orElseThrow();
+        var before = takeCommentsBetween(root, thenEnd, keyword.begin);
+        var after = takeCommentsBetween(root, /* start= */ keyword.end, /* end= */ branchStart);
+        if (!before.isEmpty() || !after.isEmpty()) {
+            statement.setData(ELSE_BRANCH_COMMENTS, new ElseBranchComments(keyword.end, before, after));
+        }
+    }
+
+    static Optional<ElseBranchComments> takeElseBranchComments(IfStmt statement) {
+        if (!statement.containsData(ELSE_BRANCH_COMMENTS)) {
+            return Optional.empty();
+        }
+        var comments = statement.getData(ELSE_BRANCH_COMMENTS);
+        statement.removeData(ELSE_BRANCH_COMMENTS);
+        return Optional.of(comments);
     }
 
     private static Expression rightmostOperand(Expression expression) {
