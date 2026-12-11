@@ -1,5 +1,26 @@
 # Contributing
 
+## Fork and pull request workflow
+
+1. Fork [`space-format/prince-of-space`](https://github.com/space-format/prince-of-space) into your GitHub account.
+2. Replace `YOUR_GITHUB_HANDLE` with your handle, then clone your fork and add the organization repository as `upstream`:
+
+   ```bash
+   git clone https://github.com/YOUR_GITHUB_HANDLE/prince-of-space.git
+   cd prince-of-space
+   git remote add upstream https://github.com/space-format/prince-of-space.git
+   git fetch upstream
+   git switch -c topic-branch upstream/main
+   ```
+
+3. Make and commit your changes on `topic-branch`, then push it to your fork (`origin`):
+
+   ```bash
+   git push --set-upstream origin topic-branch
+   ```
+
+4. Open a pull request from `YOUR_GITHUB_HANDLE:topic-branch` to `space-format/prince-of-space:main`.
+
 ## Conventional Commits
 
 Use [Conventional Commits](https://www.conventionalcommits.org/) so release version inference (Nyx) and changelogs stay consistent.
@@ -76,13 +97,13 @@ These substeps use **your GitHub account** (or a dedicated **machine user** — 
 
 After the next workflow run, checkout uses this token, so **git operations run as the PAT owner’s account** (committer/app identity depends on git config in the workflow; your README workflows set `user.name` / `user.email` for `github-actions[bot]` for display only — the **authentication** is still the PAT).
 
-**Optional machine user:** Create a second GitHub account, add it as a **collaborator** with **Write** (or **Maintain**) on the repo, generate the PAT while logged in as that user, and use that token for `GH_ACTIONS_PUSH_TOKEN`. Then Step 2 adds **that** user to bypass, keeping automation separate from your personal account.
+**Optional machine user:** Create a second GitHub account, add it as a **collaborator** with **Write** (or **Maintain**) on the repo, generate the PAT while logged in as that user, and use that token for `GH_ACTIONS_PUSH_TOKEN`. Then Step 2 adds **that** user to bypass, keeping automation separate from your personal account. For Dependabot auto-merges, the PAT owner must belong to `@space-format/prince-of-space-maintainers` (which has repository admin access) because `main` requires code-owner review.
 
 #### Step 2 — Let that identity bypass the rules that block direct pushes
 
 Rules apply to **who is pushing**, not which secret name you used. The account that owns the PAT must be allowed to push to `main` under your rules.
 
-**Note:** this step is only for direct pushes/merges. Submitting an approving review (as `dependabot-auto-merge.yml` does) is not a protected action under branch rules, so the PAT's account does **not** need to be on the bypass list for that to work — Step 1's **Pull requests: Read and write** permission is sufficient on its own.
+**Note:** this step is only for direct pushes/merges. Submitting an approving review (as `dependabot-auto-merge.yml` does) is not a protected action under branch rules, so the PAT owner does **not** need to be on the bypass list. Step 1's **Pull requests: Read and write** permission is necessary, but not sufficient alone: its owner must belong to `@space-format/prince-of-space-maintainers` because `main` requires code-owner review.
 
 **If you use Repository rules** ( **Settings → Rules → Rulesets** , or org-level rulesets that include this repo):
 
