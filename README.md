@@ -205,6 +205,8 @@ Run `mvn generate-sources spotless:apply` (or wire `spotless:check`/`spotless:ap
 
 The `modules/vscode-extension/` directory contains a TypeScript extension that registers a Java formatting provider. It delegates to the CLI shadow JAR, resolving `modules/cli/build/libs/prince-of-space-cli-*.jar` from the workspace unless `princeOfSpace.cliJar` is set.
 
+The next release VSIX uses the ID `space-format.prince-of-space`. If you installed the previous `agustafson.prince-of-space` VSIX, uninstall it before installing the new one and update `editor.defaultFormatter` if it names the old ID. See the [VSIX upgrade instructions](modules/vscode-extension/README.md#installing-and-upgrading-a-released-vsix).
+
 ## Configuration
 
 | Option | Default | Description                                           |

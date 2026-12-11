@@ -21,6 +21,12 @@ Formats Java by running the **`prince-of-space-cli`** shadow JAR (`--stdin` / `-
 
 3. Open **Run and Debug** in VS Code and launch **Extension Development Host**, or package with [vsce](https://github.com/microsoft/vscode-vsce).
 
+## Installing and upgrading a released VSIX
+
+GitHub Releases attach a VSIX for installation. New VSIX packages use the extension ID `space-format.prince-of-space`.
+
+If you installed the previous VSIX ID, `agustafson.prince-of-space`, uninstall it before installing the new VSIX. Keeping both copies can cause duplicate formatter registrations and a command-registration failure. If your user or workspace settings set `editor.defaultFormatter` to `agustafson.prince-of-space`, change it to `space-format.prince-of-space`.
+
 ## Settings
 
 | Setting | Default | Meaning |
