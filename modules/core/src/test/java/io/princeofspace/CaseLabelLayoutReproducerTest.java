@@ -186,6 +186,40 @@ class CaseLabelLayoutReproducerTest {
         assertFormatting(input, input, singlePass);
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void fittingMixedSuffixStaysAfterTheColon(boolean singlePass) {
+        String input = """
+                class T {
+                  void read(int tag) {
+                    switch (tag) {
+                      case 1: /* encoding */ // UTF-8
+                        break;
+                    }
+                  }
+                }
+                """;
+        assertFormatting(input, input, singlePass);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void longSuffixStaysAfterAnEarlierCommentInTheLabel(boolean singlePass) {
+        String input = """
+                class T {
+                  void read(int tag) {
+                    switch (tag) {
+                      case 1 /* encoding */: // MARKER
+                        break;
+                      default /* fallback */: // MARKER
+                        break;
+                    }
+                  }
+                }
+                """.replace("MARKER", "x".repeat(80));
+        assertFormatting(input, input, singlePass);
+    }
+
     private static void assertFormatting(String input, String expected, boolean singlePass) {
         Formatter formatter = new Formatter(CONFIG, singlePass);
 

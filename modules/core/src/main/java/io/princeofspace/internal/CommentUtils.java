@@ -44,6 +44,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -52,6 +53,7 @@ import java.util.Map;
 import java.util.NavigableSet;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Predicate;
 
@@ -64,7 +66,7 @@ final class CommentUtils {
     private static final DataKey<NavigableSet<Position>> SOURCE_COMMENT_STARTS = new DataKey<>() {};
     private static final DataKey<List<Comment>> SEMICOLON_SUFFIX = new DataKey<>() {};
     private static final DataKey<List<Comment>> STATEMENT_ENDING = new DataKey<>() {};
-    private static final DataKey<List<Comment>> CASE_LABEL_SUFFIX = new DataKey<>() {};
+    private static final DataKey<CaseLabelSuffix> CASE_LABEL_SUFFIX = new DataKey<>() {};
     private static final DataKey<List<Comment>> CHAIN_DOT_PREFIX = new DataKey<>() {};
     private static final DataKey<List<Comment>> CHAIN_RECEIVER_TRAILING = new DataKey<>() {};
     private static final DataKey<List<Comment>> CHAIN_DOT_SUFFIX = new DataKey<>() {};
@@ -93,6 +95,17 @@ final class CommentUtils {
                     && beforeColon.isEmpty() && afterColon.isEmpty();
         }
     }
+
+    static final class CaseLabelSuffix {
+        final List<Comment> comments;
+        final boolean followsLabelComment;
+
+        CaseLabelSuffix(List<Comment> comments, boolean followsLabelComment) {
+            this.comments = comments;
+            this.followsLabelComment = followsLabelComment;
+        }
+    }
+
     private static final String IDENTITY_COMPARISON = "ReferenceEquality";
     private static final String PMD_IDENTITY_COMPARISON = "PMD.CompareObjectsWithEquals";
 
@@ -190,14 +203,30 @@ final class CommentUtils {
         }
     }
 
+    /** Detaches captured comments in one walk, including any mirrored owners. */
+    static void removeCommentOwnersAtPositions(Node root, Set<Position> positions) {
+        if (positions.isEmpty()) {
+            return;
+        }
+        root.walk(node -> {
+            node.getComment().filter(comment -> comment.getBegin().map(positions::contains).orElse(false))
+                    .ifPresent(comment -> node.removeComment());
+            removeOrphanComments(node, orphan -> orphan.getBegin().map(positions::contains).orElse(false));
+        });
+    }
+
     /** JavaParser removes orphans by structural equality, so rebuild survivors by identity. */
     @SuppressWarnings({IDENTITY_COMPARISON, PMD_IDENTITY_COMPARISON})
     static void removeOrphanCommentByIdentity(Node owner, Comment comment) {
+        removeOrphanComments(owner, orphan -> orphan == comment);
+    }
+
+    private static void removeOrphanComments(Node owner, Predicate<Comment> matches) {
         if (owner.getOrphanComments().isEmpty()) {
             return;
         }
         List<Comment> survivors = new ArrayList<>(owner.getOrphanComments());
-        if (!survivors.removeIf(orphan -> orphan == comment)) {
+        if (!survivors.removeIf(matches)) {
             return;
         }
         for (Comment orphan : new ArrayList<>(owner.getOrphanComments())) {
@@ -891,18 +920,16 @@ final class CommentUtils {
 
     /** Keeps case-label suffixes with their labels and final comments inside the switch. */
     static void normaliseSwitchEntryComments(Node root) {
+        captureCaseLabelSuffixes(root);
         for (SwitchStmt statement : root.findAll(SwitchStmt.class)) {
-            normaliseSwitchEntryComments(root, statement, statement.getEntries());
+            normaliseFinalSwitchEntryComments(root, statement, statement.getEntries());
         }
         for (SwitchExpr expression : root.findAll(SwitchExpr.class)) {
-            normaliseSwitchEntryComments(root, expression, expression.getEntries());
+            normaliseFinalSwitchEntryComments(root, expression, expression.getEntries());
         }
     }
 
-    private static void normaliseSwitchEntryComments(Node root, Node owner, NodeList<SwitchEntry> entries) {
-        for (SwitchEntry entry : entries) {
-            captureCaseLabelSuffix(owner, entry);
-        }
+    private static void normaliseFinalSwitchEntryComments(Node root, Node owner, NodeList<SwitchEntry> entries) {
         if (entries.isEmpty() || owner.getEnd().isEmpty()) {
             return;
         }
@@ -916,33 +943,81 @@ final class CommentUtils {
         }
     }
 
-    private static void captureCaseLabelSuffix(Node owner, SwitchEntry entry) {
-        if (entry.getType() != SwitchEntry.Type.STATEMENT_GROUP) {
+    private static void captureCaseLabelSuffixes(Node root) {
+        if (root.findData(SOURCE_COMMENT_STARTS).map(Set::isEmpty).orElse(false)) {
             return;
         }
+        Map<Position, Comment> byPosition = null;
+        Set<Position> captured = new HashSet<>();
+        for (SwitchEntry entry : root.findAll(SwitchEntry.class,
+                candidate -> candidate.getType() == SwitchEntry.Type.STATEMENT_GROUP)) {
+            var colon = caseLabelColon(entry);
+            if (colon.isEmpty()) {
+                continue;
+            }
+            Position colonEnd = colon.orElseThrow().getRange().orElseThrow().end;
+            if (!sourceGapMayContainComments(entry, colonEnd, new Position(colonEnd.line + 1, 1))) {
+                continue;
+            }
+            if (byPosition == null) {
+                byPosition = new HashMap<>();
+                for (Comment comment : root.getAllContainedComments()) {
+                    if (comment.getBegin().isPresent()) {
+                        byPosition.put(comment.getBegin().orElseThrow(), comment);
+                    }
+                }
+            }
+            List<Comment> suffix = caseLabelSuffix(colon.orElseThrow(), colonEnd.line, byPosition);
+            if (!suffix.isEmpty()) {
+                boolean followsLabelComment = entry.getBegin()
+                        .map(begin -> sourceGapMayContainComments(entry, begin, colonEnd)).orElse(false);
+                entry.setData(CASE_LABEL_SUFFIX, new CaseLabelSuffix(suffix, followsLabelComment));
+                for (Comment comment : suffix) {
+                    captured.add(comment.getBegin().orElseThrow());
+                }
+            }
+        }
+        // JavaParser can attach a comment after ':' to the label expression or the next entry.
+        removeCommentOwnersAtPositions(root, captured);
+    }
+
+    private static Optional<JavaToken> caseLabelColon(SwitchEntry entry) {
         var statements = entry.getStatements();
         var delimiter = statements.isEmpty() ? entry.getTokenRange().map(range -> range.getEnd())
                 : statements.get(0).getTokenRange().flatMap(range -> previousCodeToken(range.getBegin()));
-        if (delimiter.isEmpty() || !delimiter.orElseThrow().getText().equals(":")) {
-            return;
-        }
-        JavaToken colon = delimiter.orElseThrow();
-        var token = colon.getNextToken();
-        while (token.isPresent() && token.orElseThrow().getCategory().isWhitespaceButNotEndOfLine()) {
-            token = token.orElseThrow().getNextToken();
-        }
-        if (token.isPresent() && token.orElseThrow().getText().startsWith("//") && colon.getRange().isPresent()) {
-            // JavaParser can attach a comment after ':' to the label expression or the next entry.
-            Position end = colon.getRange().orElseThrow().end;
-            List<Comment> suffix = takeCommentsBetween(owner, end, new Position(end.line + 1, 1));
-            if (!suffix.isEmpty()) {
-                entry.setData(CASE_LABEL_SUFFIX, suffix);
-            }
-        }
+        return delimiter.filter(token -> token.getText().equals(":") && token.getRange().isPresent());
     }
 
-    static List<Comment> takeCaseLabelSuffix(SwitchEntry entry) {
-        return takeCapturedComments(entry, CASE_LABEL_SUFFIX);
+    /** Returns the same-line comment group only if it ends in a line comment. */
+    private static List<Comment> caseLabelSuffix(JavaToken colon, int line, Map<Position, Comment> byPosition) {
+        List<Comment> comments = new ArrayList<>();
+        var token = colon.getNextToken();
+        while (token.isPresent()) {
+            JavaToken next = token.orElseThrow();
+            token = next.getNextToken();
+            if (next.getCategory().isWhitespaceButNotEndOfLine()) {
+                continue;
+            }
+            if (!next.getCategory().isComment() || next.getRange().isEmpty()
+                    || next.getRange().orElseThrow().end.line != line) {
+                break;
+            }
+            Comment comment = byPosition.get(next.getRange().orElseThrow().begin);
+            if (comment == null || !isLineOrBlock(comment)) {
+                break;
+            }
+            comments.add(comment);
+            if (comment instanceof LineComment) {
+                return comments;
+            }
+        }
+        return List.of();
+    }
+
+    static Optional<CaseLabelSuffix> takeCaseLabelSuffix(SwitchEntry entry) {
+        var suffix = entry.findData(CASE_LABEL_SUFFIX);
+        entry.removeData(CASE_LABEL_SUFFIX);
+        return suffix;
     }
 
     /** A comment after a grouped operand belongs after its closing parenthesis. */
