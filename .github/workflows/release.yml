@@ -276,6 +276,9 @@ jobs:
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
 
+      - name: Verify staged Maven coordinates
+        run: python3 scripts/verify-staged-publications.py build/staging-deploy
+
       # cli:shadowJar already ran (and is cached) as part of the Central publish above; this step
       # re-asserts the artifact for the GitHub Release upload below and builds the IntelliJ plugin.
       # Fail before any Sonatype/Maven step if IDE packaging breaks (avoids a published Maven
@@ -461,7 +464,13 @@ jobs:
           if [[ "${SNAPSHOT_ALREADY_SET}" == "false" ]]; then
             sed -i 's/^version=.*/version='"${NEXT_SNAPSHOT}"'/' gradle.properties
           fi
-          # README Quick Start must show the version just published to Central, not the next -SNAPSHOT.
+          # README tracks the Maven group and version that were just published.
+          PUBLISHED_GROUP="$(sed -n 's/^group=//p' gradle.properties)"
+          if [[ -z "${PUBLISHED_GROUP}" ]]; then
+            echo "::error::Could not read the published Maven group from gradle.properties."
+            exit 1
+          fi
+          sed -i 's/^readmeMavenCoordinatesGroup=.*/readmeMavenCoordinatesGroup='"${PUBLISHED_GROUP}"'/' gradle.properties
           sed -i 's/^readmeMavenCoordinatesVersion=.*/readmeMavenCoordinatesVersion='"${RELEASE_VERSION}"'/' gradle.properties
           # syncReadmeVersions is normally skipped when CI=true; align README Quick Start with gradle.properties
           # and normalize generated Markdown (e.g. CHANGELOG.md from Nyx) so spotlessMarkdownCheck passes.

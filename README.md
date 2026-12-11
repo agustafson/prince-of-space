@@ -1,6 +1,6 @@
 # Prince of Space
 
-> **Project move:** Prince of Space has moved to [space-format/prince-of-space](https://github.com/space-format/prince-of-space). The [documentation](https://space-format.github.io/prince-of-space/) has moved too. Maven coordinates will change to the `io.github.space-format.prince-of-space` group in a future release; the current release remains available under `io.github.agustafson.princeofspace`.
+> **Project move:** Prince of Space has moved to [space-format/prince-of-space](https://github.com/space-format/prince-of-space). The [documentation](https://space-format.github.io/prince-of-space/) has moved too. Maven coordinates will use the organization-owned namespace for future releases; previously published versions remain available at their original coordinates.
 
 <img src="docs/images/prince-of-space.jpg" alt="Prince of Space" align="right" width="140">
 
@@ -330,7 +330,7 @@ if (result instanceof FormatResult.Success success) {
 
 ## Artifacts (Maven Central)
 
-Group ID: **`io.github.agustafson.princeofspace`**. Published versions appear on [Maven Central](https://central.sonatype.com/namespace/io.github.agustafson.princeofspace). Quick Start coordinates are synced from **`readmeMavenCoordinatesVersion`** in `gradle.properties` (last Central release — run `./gradlew syncReadmeVersions` after changing it). Development builds use `version=` in the same file (often `*-SNAPSHOT`) and do not appear in README snippets.
+Group ID: **`io.github.agustafson.princeofspace`**. Published versions appear on [Maven Central](https://central.sonatype.com/namespace/io.github.agustafson.princeofspace). Quick Start coordinates are synced from **`readmeMavenCoordinatesGroup`** and **`readmeMavenCoordinatesVersion`** in `gradle.properties` (the latest Central release; run `./gradlew syncReadmeVersions` after changing them). Development builds use `group=` and `version=` in the same file and do not appear in README snippets.
 
 | Artifact | Coordinate | When to use |
 |----------|------------|-------------|

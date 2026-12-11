@@ -200,13 +200,13 @@ The workflow will:
 
 1. Infer the next version from git tags + conventional commits (see below)
 2. Run the full test suite
-3. Build and GPG-sign all artifacts (`core`, `spotless`, `core-bundled`, `cli`) into the local staging directory
+3. Build and GPG-sign all artifacts (`core`, `spotless`, `core-bundled`, `cli`) into the local staging directory, then verify one POM per artifact under the configured group
 4. Build downloadable assets: CLI shadow JAR, IntelliJ plugin ZIP, VS Code `.vsix` (VS Code `package.json` version is set in CI to match the release). **This runs before any Sonatype upload** so a failed IDE or VS Code build does not leave Maven Central already published without matching release assets.
 5. Bundle artifacts and upload to Sonatype Central Portal
 6. Poll until the bundle is **VALIDATED** (checksums, signatures, POM requirements)
 7. Publish the deployment (artifacts available on Maven Central within ~15 minutes)
 8. Push a `vX.Y.Z` git tag, create a GitHub Release using Nyx-generated release notes, and attach those three files
-9. Commit Nyx-generated `CHANGELOG.md` updates, bump `gradle.properties` `version=` to the next patch `-SNAPSHOT`, set **`readmeMavenCoordinatesVersion=`** to the version just shipped to Central, run `syncReadmeVersions`, and push (best-effort; warns on branch protection)
+9. Commit Nyx-generated `CHANGELOG.md` updates, bump `gradle.properties` `version=` to the next patch `-SNAPSHOT`, set **`readmeMavenCoordinatesGroup=`** to the configured project group and **`readmeMavenCoordinatesVersion=`** to the version just shipped to Central, run `syncReadmeVersions`, and push (best-effort; warns on branch protection)
 
 Publishing the IntelliJ plugin to the **JetBrains Marketplace** and the VS Code extension to the **Visual Studio Marketplace** / Open VSX is still **manual** unless you add separate publishing steps and credentials.
 
@@ -229,9 +229,10 @@ patch SNAPSHOT (e.g. after shipping `v0.1.0`, main gets `version=0.1.1-SNAPSHOT`
 **one `chore:` commit per release** — predictable churn. It does **not** drive CI
 inference; **Nyx + tags + conventional commits** do.
 
-The **`readmeMavenCoordinatesVersion=`** line tracks the **last version published to Maven Central**
-and feeds **`syncReadmeVersions`** so `README.md` Quick Start stays copy-pastable for integrators
-(the workflow sets it to the release version when bumping the SNAPSHOT line).
+The **`readmeMavenCoordinatesGroup=`** and **`readmeMavenCoordinatesVersion=`** lines track the
+**group and version of the last Maven Central release**. `syncReadmeVersions` uses both to keep
+`README.md` Quick Start copy-pastable. During the migration, the group remains the old group until
+the first new-GAV release; the release workflow then sets it from the configured project group.
 
 If `git push` for that commit fails (e.g. branch protection), allow the GitHub Actions app
 to push to `main` or adjust protection rules.
