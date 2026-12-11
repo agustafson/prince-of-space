@@ -6,10 +6,13 @@ import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.DataKey;
 import com.github.javaparser.ast.Node;
 import com.github.javaparser.ast.NodeList;
+import com.github.javaparser.ast.PackageDeclaration;
+import com.github.javaparser.ast.body.BodyDeclaration;
 import com.github.javaparser.ast.body.CallableDeclaration;
 import com.github.javaparser.ast.body.ClassOrInterfaceDeclaration;
 import com.github.javaparser.ast.body.EnumConstantDeclaration;
 import com.github.javaparser.ast.body.FieldDeclaration;
+import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.VariableDeclarator;
 import com.github.javaparser.ast.comments.BlockComment;
 import com.github.javaparser.ast.comments.Comment;
@@ -26,6 +29,7 @@ import com.github.javaparser.ast.expr.NormalAnnotationExpr;
 import com.github.javaparser.ast.expr.ObjectCreationExpr;
 import com.github.javaparser.ast.expr.SingleMemberAnnotationExpr;
 import com.github.javaparser.ast.expr.SwitchExpr;
+import com.github.javaparser.ast.modules.ModuleDeclaration;
 import com.github.javaparser.ast.nodeTypes.NodeWithAnnotations;
 import com.github.javaparser.ast.nodeTypes.NodeWithArguments;
 import com.github.javaparser.ast.stmt.BlockStmt;
@@ -394,13 +398,18 @@ final class CommentUtils {
     }
 
     private static List<Comment> takeCommentsBetween(Node root, Position start, Position end) {
+        return takeCommentsBetween(root, start, end, CommentUtils::isLineOrBlock);
+    }
+
+    private static List<Comment> takeCommentsBetween(Node root, Position start, Position end,
+            Predicate<Comment> include) {
         if (!sourceGapMayContainComments(root, start, end)) {
             return List.of();
         }
         var seen = Collections.newSetFromMap(new IdentityHashMap<Comment, Boolean>());
         List<Comment> comments = new ArrayList<>(root.getAllContainedComments());
         root.getComment().ifPresent(comments::add);
-        comments.removeIf(comment -> !seen.add(comment) || !isLineOrBlock(comment)
+        comments.removeIf(comment -> !seen.add(comment) || !include.test(comment)
                 || comment.getBegin().isEmpty() || comment.getEnd().isEmpty()
                 || !comment.getBegin().orElseThrow().isAfter(start)
                 || !comment.getEnd().orElseThrow().isBefore(end));
@@ -826,7 +835,7 @@ final class CommentUtils {
         });
     }
 
-    /** Preserves comments before the annotation closer and between neighboring annotations. */
+    /** Preserves comments within annotations and between an annotation and the next token. */
     static void normaliseAnnotationCommentOwners(Node root) {
         for (AnnotationExpr annotation : root.findAll(AnnotationExpr.class)) {
             if (annotation instanceof NormalAnnotationExpr normal && !normal.getPairs().isEmpty()) {
@@ -838,11 +847,9 @@ final class CommentUtils {
             if (!(parent instanceof NodeWithAnnotations<?>) || annotation.getEnd().isEmpty()) {
                 continue;
             }
-            followingCodePosition(annotation).ifPresent(end -> {
-                for (Comment comment : takeCommentsBetween(root, annotation.getEnd().orElseThrow(), end)) {
-                    parent.addOrphanComment(comment);
-                }
-            });
+            for (Comment comment : takeAnnotationSuffixComments(root, parent, annotation)) {
+                parent.addOrphanComment(comment);
+            }
         }
     }
 
@@ -860,8 +867,29 @@ final class CommentUtils {
         if (!(parent instanceof NodeWithAnnotations<?>) || annotation.getEnd().isEmpty()) {
             return List.of();
         }
+        return takeAnnotationSuffixComments(parent, parent, annotation);
+    }
+
+    private static List<Comment> takeAnnotationSuffixComments(Node root, Node parent, AnnotationExpr annotation) {
+        // JavaParser can attach Javadoc in this gap to the declaration's type or name.
         return followingCodePosition(annotation)
-                .map(end -> takeCommentsBetween(parent, annotation.getEnd().orElseThrow(), end)).orElseGet(List::of);
+                .map(end -> takeCommentsBetween(root, annotation.getEnd().orElseThrow(), end,
+                        comment -> isLineOrBlock(comment)
+                                || (comment.isJavadocComment() && isDeclarationAnnotation(parent, annotation))))
+                .orElseGet(List::of);
+    }
+
+    private static boolean isDeclarationAnnotation(Node parent, AnnotationExpr annotation) {
+        if (parent instanceof MethodDeclaration method) {
+            return !isInlineMethodAnnotation(method, annotation);
+        }
+        return parent instanceof BodyDeclaration<?> || parent instanceof PackageDeclaration || parent instanceof ModuleDeclaration;
+    }
+
+    static boolean isInlineMethodAnnotation(MethodDeclaration method, AnnotationExpr annotation) {
+        return method.getModifiers().getFirst().flatMap(Node::getBegin)
+                .flatMap(modifier -> annotation.getBegin().map(begin -> begin.isAfter(modifier)))
+                .orElse(false);
     }
 
     private static Optional<Position> followingCodePosition(Node node) {

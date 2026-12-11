@@ -486,7 +486,8 @@ final class PrincePrettyPrinterVisitor extends DefaultPrettyPrinterVisitor {
 
     void printAnnotationSuffixComments(AnnotationExpr annotation, Void arg) {
         for (Comment comment : CommentUtils.takeAnnotationSuffixComments(annotation)) {
-            boolean inline = comment.getRange().isPresent() && annotation.getEnd().isPresent()
+            boolean inline = !comment.isJavadocComment()
+                    && comment.getRange().isPresent() && annotation.getEnd().isPresent()
                     && comment.getRange().orElseThrow().begin.line == annotation.getEnd().orElseThrow().line
                     && comment.getRange().orElseThrow().begin.line == comment.getRange().orElseThrow().end.line
                     && ctx.column() > 0;
