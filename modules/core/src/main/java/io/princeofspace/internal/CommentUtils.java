@@ -6,11 +6,13 @@ import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.DataKey;
 import com.github.javaparser.ast.Node;
 import com.github.javaparser.ast.NodeList;
+import com.github.javaparser.ast.PackageDeclaration;
 import com.github.javaparser.ast.body.BodyDeclaration;
 import com.github.javaparser.ast.body.CallableDeclaration;
 import com.github.javaparser.ast.body.ClassOrInterfaceDeclaration;
 import com.github.javaparser.ast.body.EnumConstantDeclaration;
 import com.github.javaparser.ast.body.FieldDeclaration;
+import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.VariableDeclarator;
 import com.github.javaparser.ast.comments.BlockComment;
 import com.github.javaparser.ast.comments.Comment;
@@ -27,6 +29,7 @@ import com.github.javaparser.ast.expr.NormalAnnotationExpr;
 import com.github.javaparser.ast.expr.ObjectCreationExpr;
 import com.github.javaparser.ast.expr.SingleMemberAnnotationExpr;
 import com.github.javaparser.ast.expr.SwitchExpr;
+import com.github.javaparser.ast.modules.ModuleDeclaration;
 import com.github.javaparser.ast.nodeTypes.NodeWithAnnotations;
 import com.github.javaparser.ast.nodeTypes.NodeWithArguments;
 import com.github.javaparser.ast.stmt.BlockStmt;
@@ -844,7 +847,7 @@ final class CommentUtils {
             if (!(parent instanceof NodeWithAnnotations<?>) || annotation.getEnd().isEmpty()) {
                 continue;
             }
-            for (Comment comment : takeAnnotationSuffixComments(root, annotation)) {
+            for (Comment comment : takeAnnotationSuffixComments(root, parent, annotation)) {
                 parent.addOrphanComment(comment);
             }
         }
@@ -864,16 +867,29 @@ final class CommentUtils {
         if (!(parent instanceof NodeWithAnnotations<?>) || annotation.getEnd().isEmpty()) {
             return List.of();
         }
-        return takeAnnotationSuffixComments(parent, annotation);
+        return takeAnnotationSuffixComments(parent, parent, annotation);
     }
 
-    private static List<Comment> takeAnnotationSuffixComments(Node root, AnnotationExpr annotation) {
+    private static List<Comment> takeAnnotationSuffixComments(Node root, Node parent, AnnotationExpr annotation) {
         // JavaParser can attach Javadoc in this gap to the declaration's type or name.
-        boolean declaration = annotation.getParentNode().orElse(null) instanceof BodyDeclaration<?>;
         return followingCodePosition(annotation)
                 .map(end -> takeCommentsBetween(root, annotation.getEnd().orElseThrow(), end,
-                        comment -> isLineOrBlock(comment) || (declaration && comment.isJavadocComment())))
+                        comment -> isLineOrBlock(comment)
+                                || (comment.isJavadocComment() && isDeclarationAnnotation(parent, annotation))))
                 .orElseGet(List::of);
+    }
+
+    private static boolean isDeclarationAnnotation(Node parent, AnnotationExpr annotation) {
+        if (parent instanceof MethodDeclaration method) {
+            return !isInlineMethodAnnotation(method, annotation);
+        }
+        return parent instanceof BodyDeclaration<?> || parent instanceof PackageDeclaration || parent instanceof ModuleDeclaration;
+    }
+
+    static boolean isInlineMethodAnnotation(MethodDeclaration method, AnnotationExpr annotation) {
+        return method.getModifiers().getFirst().flatMap(Node::getBegin)
+                .flatMap(modifier -> annotation.getBegin().map(begin -> begin.isAfter(modifier)))
+                .orElse(false);
     }
 
     private static Optional<Position> followingCodePosition(Node node) {

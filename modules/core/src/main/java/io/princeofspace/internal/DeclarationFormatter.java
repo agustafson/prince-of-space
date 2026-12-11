@@ -1,6 +1,5 @@
 package io.princeofspace.internal;
 
-import com.github.javaparser.Position;
 import com.github.javaparser.ast.Node;
 import com.github.javaparser.ast.NodeList;
 import com.github.javaparser.ast.body.BodyDeclaration;
@@ -149,14 +148,10 @@ final class DeclarationFormatter {
     void formatMethod(MethodDeclaration n, Void arg) {
         ctx.printOrphanCommentsBeforeThisChildNode(n);
         ctx.printComment(n.getComment(), arg);
-        Optional<Position> firstModifier = n.getModifiers().stream().findFirst().flatMap(Node::getBegin);
         List<AnnotationExpr> inlineReturnAnnotations = new ArrayList<>();
         // Select each annotation once without changing its AST parent through a temporary NodeList.
         for (AnnotationExpr annotation : n.getAnnotations()) {
-            boolean inline = firstModifier
-                    .flatMap(modifier -> annotation.getBegin().map(begin -> begin.isAfter(modifier)))
-                    .orElse(false);
-            if (inline) {
+            if (CommentUtils.isInlineMethodAnnotation(n, annotation)) {
                 inlineReturnAnnotations.add(annotation);
             } else {
                 ctx.printMemberAnnotations(List.of(annotation), arg);

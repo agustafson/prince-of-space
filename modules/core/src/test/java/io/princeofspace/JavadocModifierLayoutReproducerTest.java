@@ -85,6 +85,90 @@ class JavadocModifierLayoutReproducerTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
+    void fieldJavadocStaysBeforeTheFieldTypeAndName(boolean singlePass) {
+        String input = """
+                class T {
+                  @Deprecated
+                  /** Counts work. */
+                  public int count;
+                }
+                """;
+        String expected = """
+                class T {
+                  @Deprecated
+                  /**
+                   * Counts work.
+                   */
+                  public int count;
+                }
+                """;
+
+        assertFormatting(input, expected, singlePass);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void packageJavadocStaysBeforeThePackageKeyword(boolean singlePass) {
+        String input = """
+                @Deprecated
+                /** Documents the package. */
+                package example.work;
+                """;
+        String expected = """
+                @Deprecated
+                /**
+                 * Documents the package.
+                 */
+                package example.work;
+                """;
+
+        assertFormatting(input, expected, singlePass);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void moduleJavadocStaysBeforeTheModuleKeyword(boolean singlePass) {
+        String input = """
+                @Deprecated
+                /** Documents the module. */
+                module example.work {}
+                """;
+        String expected = """
+                @Deprecated
+                /**
+                 * Documents the module.
+                 */
+                module example.work {
+                }
+                """;
+
+        assertFormatting(input, expected, singlePass);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void javadocAfterAnInlineReturnAnnotationKeepsItsLayout(boolean singlePass) {
+        String input = """
+                class T {
+                  public @Nullable /** Documents the return type. */ String run() { return ""; }
+                }
+                """;
+        String expected = """
+                class T {
+                  public @Nullable /**
+                   * Documents the return type.
+                   */
+                  String run() {
+                    return "";
+                  }
+                }
+                """;
+
+        assertFormatting(input, expected, singlePass);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
     void javadocOnTheAnnotationLineStartsItsOwnLine(boolean singlePass) {
         String input = """
                 class T {
