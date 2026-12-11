@@ -9,12 +9,9 @@ import com.github.javaparser.ast.expr.StringLiteralExpr;
 import io.princeofspace.model.FormatterConfig;
 import io.princeofspace.model.JavaLanguageLevel;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
-import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -61,14 +58,6 @@ class SplitLiteralMemberAccessReproducerTest {
             }
             """.replace("%s", MESSAGE);
 
-    static Stream<Arguments> memberAccesses() {
-        return Stream.of(
-                Arguments.of(".formatted(code, message)"),
-                Arguments.of(".repeat(2)"),
-                Arguments.of(".concat(\"!\")"),
-                Arguments.of(".transform(String::toUpperCase)"));
-    }
-
     @ParameterizedTest(name = "lineLength={0}")
     @ValueSource(ints = {80, 100, 120})
     void issueReproducer_chunkedLiteralKeepsFormattedBoundToTheWholeMessage(int lineLength) {
@@ -94,7 +83,12 @@ class SplitLiteralMemberAccessReproducerTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("memberAccesses")
+    @ValueSource(strings = {
+            ".formatted(code, message)",
+            ".repeat(2)",
+            ".concat(\"!\")",
+            ".transform(String::toUpperCase)"
+    })
     void chunkedLiteral_keepsEveryMemberAccessBoundToTheWholeLiteral(String memberAccess) {
         Formatter formatter = new Formatter(FormatterConfig.builder().lineLength(60).build());
         String input = "class T { String value = \"%s\"%s; }".formatted(MESSAGE, memberAccess);

@@ -6,16 +6,13 @@ import io.princeofspace.model.FormatterConfig;
 import io.princeofspace.model.JavaLanguageLevel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.tabletest.junit.TableTest;
 
 import java.nio.CharBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
-import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -61,47 +58,41 @@ class EscapedNulJavadocReproducerTest {
         assertEscapedComment(sourceTemplate.formatted(content), "Escaped NUL: " + expected);
     }
 
-    @ParameterizedTest(name = "[{index}]")
-    @MethodSource("unicodeComments")
+    // The octal backslash keeps javac from interpreting the Unicode escape after the raw high surrogate.
+    @TableTest("""
+            Scenario                             | Source                        | Expected
+            Raw BMP characters                   | é漢                           | é漢
+            Escaped BMP characters               | \\u00E9\\u6F22                | é漢
+            Raw combining mark and noncharacters | e\u0301\uFEFF\uFDD0\uFFFE     | e\u0301\uFEFF\uFDD0\uFFFE
+            Escaped mark and noncharacters       | e\\u0301\\uFEFF\\uFDD0\\uFFFE | e\u0301\uFEFF\uFDD0\uFFFE
+            Raw surrogate pair                   | \uD801\uDC01                  | \uD801\uDC01
+            Escaped surrogate pair               | \\uD801\\uDC01                | \uD801\uDC01
+            Raw high and escaped low             | \uD801\134uDC01               | \uD801\uDC01
+            Escaped high and raw low             | \\uD801\uDC01                 | \uD801\uDC01
+            Raw isolated high                    | \uD801                        | \\uD801
+            Escaped isolated high                | \\uD801                       | \\uD801
+            Escaped backslash before high        | \\u005c\\uD801                | \\u005C\\uD801
+            Raw isolated low                     | \uDC01                        | \\uDC01
+            Escaped isolated low                 | \\uDC01                       | \\uDC01
+            Raw reversed surrogates              | \uDC01\uD801                  | \\uDC01\\uD801
+            Escaped reversed surrogates          | \\uDC01\\uD801                | \\uDC01\\uD801
+            Raw surrogates separated by text     | \uD801x\uDC01                 | \\uD801x\\uDC01
+            Escaped surrogates separated by text | \\uD801x\\uDC01               | \\uD801x\\uDC01
+            Raw NUL                              | '\0'                          | \\u0000
+            Escaped NUL                          | \\u0000                       | \\u0000
+            """)
     void preservesRawAndEscapedUnicodeCommentContent(String source, String expected) throws CharacterCodingException {
         assertEscapedComment("/** Content: " + source + " */ class T {}", "Content: " + expected);
     }
 
-    private static Stream<Arguments> unicodeComments() {
-        String high = Character.toString(0xD801);
-        String low = Character.toString(0xDC01);
-        String highEscape = "\\uD801";
-        String lowEscape = "\\uDC01";
-        return Stream.of(
-                Arguments.of("é漢", "é漢"),
-                Arguments.of("\\u00E9\\u6F22", "é漢"),
-                Arguments.of("e\u0301\uFEFF\uFDD0\uFFFE", "e\u0301\uFEFF\uFDD0\uFFFE"),
-                Arguments.of("e\\u0301\\uFEFF\\uFDD0\\uFFFE", "e\u0301\uFEFF\uFDD0\uFFFE"),
-                Arguments.of(high + low, high + low),
-                Arguments.of("\\uD801\\uDC01", high + low),
-                Arguments.of(high + lowEscape, high + low),
-                Arguments.of(highEscape + low, high + low),
-                Arguments.of(high, highEscape),
-                Arguments.of(highEscape, highEscape),
-                Arguments.of("\\u005c\\uD801", "\\u005C\\uD801"),
-                Arguments.of(low, lowEscape),
-                Arguments.of(lowEscape, lowEscape),
-                Arguments.of(low + high, "\\uDC01\\uD801"),
-                Arguments.of("\\uDC01\\uD801", "\\uDC01\\uD801"),
-                Arguments.of(high + "x" + low, "\\uD801x\\uDC01"),
-                Arguments.of("\\uD801x\\uDC01", "\\uD801x\\uDC01"),
-                Arguments.of("\0", ESCAPED_NUL),
-                Arguments.of(ESCAPED_NUL, ESCAPED_NUL));
-    }
-
-    @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-            "\\uuuu0000 | \\u0000",
-            "\\u0000\\u0000 | \\u0000\\u0000",
-            "\\u005c\\u0000 | \\u005C\\u0000",
-            "\\u005c\\u005c\\u0000 | \\u005C\\u005C\\u0000",
-            "\\\\u0000 | \\u005C\\u005Cu0000"
-    })
+    @TableTest("""
+            Source                | Expected
+            \\uuuu0000            | \\u0000
+            \\u0000\\u0000        | \\u0000\\u0000
+            \\u005c\\u0000        | \\u005C\\u0000
+            \\u005c\\u005c\\u0000 | \\u005C\\u005C\\u0000
+            \\\\u0000             | \\u005C\\u005Cu0000
+            """)
     void preservesVisibleNulSpellingAndPrecedingBackslashes(String source, String expected) throws CharacterCodingException {
         assertEscapedComment("/** Escaped NUL: " + source + " */ class T {}", "Escaped NUL: " + expected);
     }

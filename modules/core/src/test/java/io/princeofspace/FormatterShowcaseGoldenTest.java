@@ -4,16 +4,14 @@ import io.princeofspace.model.FormatterConfig;
 import io.princeofspace.model.JavaLanguageLevel;
 import io.princeofspace.model.WrapStyle;
 import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
+import org.tabletest.junit.TableTest;
+import org.tabletest.junit.TypeConverter;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
-import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -27,33 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @Tag("showroom-golden")
 @SuppressWarnings("PMD.AvoidLiteralsInIfCondition")
-class FormatterShowcaseGoldenTest {
-
-    static Stream<Arguments> cases() {
-        Path root = repoRoot();
-        Path inputs = root.resolve("examples/inputs");
-        Path outputs = root.resolve("examples/outputs");
-        JavaLanguageLevel[] levels = {
-            JavaLanguageLevel.of(8), JavaLanguageLevel.of(17),
-            JavaLanguageLevel.of(21), JavaLanguageLevel.of(25)
-        };
-        String[] goldens = {
-            "balanced-closingparen-false.java",
-            "balanced-closingparen-true.java",
-            "narrow-closingparen-false.java",
-            "narrow-closingparen-true.java",
-            "wide-closingparen-false.java",
-            "wide-closingparen-true.java",
-        };
-        Stream.Builder<Arguments> b = Stream.builder();
-        for (JavaLanguageLevel level : levels) {
-            String dir = showcaseDirFor(level);
-            for (String name : goldens) {
-                b.add(Arguments.of(level, name, inputs.resolve(dir).resolve("FormatterShowcase.java"), outputs.resolve(dir).resolve(name)));
-            }
-        }
-        return b.build();
-    }
+public class FormatterShowcaseGoldenTest {
 
     static Path repoRoot() {
         return RepoPaths.repoRoot();
@@ -94,9 +66,23 @@ class FormatterShowcaseGoldenTest {
         return s.replace("\r\n", "\n");
     }
 
-    @ParameterizedTest(name = "{0}/{1}")
-    @MethodSource("cases")
-    void matchesGolden(JavaLanguageLevel level, String goldenName, Path input, Path goldenPath) throws IOException {
+    @TypeConverter
+    public static JavaLanguageLevel languageLevel(int release) {
+        return JavaLanguageLevel.of(release);
+    }
+
+    @TableTest("""
+            Java level      | Golden file
+            {8, 17, 21, 25} | {balanced-closingparen-false.java, balanced-closingparen-true.java}
+            {8, 17, 21, 25} | {narrow-closingparen-false.java, narrow-closingparen-true.java}
+            {8, 17, 21, 25} | {wide-closingparen-false.java, wide-closingparen-true.java}
+            """)
+    void matchesGolden(JavaLanguageLevel level, String goldenName) throws IOException {
+        Path examples = RepoPaths.examplesRoot();
+        String dir = showcaseDirFor(level);
+        Path input = examples.resolve("inputs").resolve(dir).resolve("FormatterShowcase.java");
+        Path goldenPath = examples.resolve("outputs").resolve(dir).resolve(goldenName);
+
         String source = Files.readString(input, StandardCharsets.UTF_8);
         String expected = Files.readString(goldenPath, StandardCharsets.UTF_8);
         Formatter f = new Formatter(formatterConfigFor(level, goldenName));

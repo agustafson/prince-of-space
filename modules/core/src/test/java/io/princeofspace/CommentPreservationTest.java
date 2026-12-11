@@ -7,9 +7,9 @@ import io.princeofspace.model.JavaLanguageLevel;
 import io.princeofspace.model.WrapStyle;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.tabletest.junit.TableTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -223,8 +223,11 @@ class CommentPreservationTest {
         assertThat(formatter.format(stable)).isEqualTo(stable);
     }
 
-    @ParameterizedTest
-    @CsvSource({"WIDE, SPACES", "NARROW, SPACES", "BALANCED, SPACES", "WIDE, TABS", "NARROW, TABS", "BALANCED, TABS"})
+    @TableTest("""
+            Wrap style               | Indent style
+            {WIDE, NARROW, BALANCED} | SPACES
+            {WIDE, NARROW, BALANCED} | TABS
+            """)
     void distinctCallAndArgumentComments_areBothPreservedAndAligned(WrapStyle style, IndentStyle indentStyle) {
         FormatterConfig config = FormatterConfig.builder()
                 .lineLength(120)

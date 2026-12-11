@@ -14,6 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.tabletest.junit.TableTest;
 
 import java.nio.CharBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -138,14 +140,10 @@ class SurrogateCharLiteralReproducerTest {
     }
 
     @ParameterizedTest(name = PARAMETER_CASE_NAME)
-    @MethodSource("invalidCharSpellings")
+    @ValueSource(strings = {"😀", "\\uD83D\\uDE00", "\\u000A", "\\u000D", "\\u0027"})
     void rejectsInvalidCharLiterals(String spelling) {
         String input = "class T { char value = '" + spelling + "'; }";
         assertThat(new Formatter(CONFIG).formatResult(input)).isInstanceOf(FormatResult.ParseFailure.class);
-    }
-
-    static Stream<String> invalidCharSpellings() {
-        return Stream.of("😀", "\\uD83D\\uDE00", "\\u000A", "\\u000D", "\\u0027");
     }
 
     private static String unicodeEscapes(String value) {
@@ -321,10 +319,20 @@ class SurrogateCharLiteralReproducerTest {
         assertThat(new Formatter(config).format(once)).isEqualTo(once);
     }
 
-    @ParameterizedTest(name = PARAMETER_CASE_NAME)
-    @MethodSource("concatControlCases")
+    @TableTest("""
+            Scenario                    | Operands | Operand spelling | Layout              | Width | Rechunked?
+            Below the threshold         | 127      | \\200\\200\\200  | PLAIN               | 2200  | false
+            At the threshold            | 128      | \\200\\200\\200  | PLAIN               | 2200  | true
+            Parenthesised chain         | 128      | \\200\\200\\200  | PARENTHESIZED       | 2200  | false
+            Operand ends in a backslash | 128      | \\200\\\\        | PLAIN               | 900   | false
+            Comment after first operand | 128      | \\200\\200\\200  | COMMENT_AFTER_FIRST | 2200  | false
+            """)
     void concatControlsRetainOrRechunkTheirSpellings(
-            String expression, int width, String expected, boolean rechunked) throws CharacterCodingException {
+            int operandCount, String spelling, ConcatLayout layout, int width, boolean rechunked)
+            throws CharacterCodingException {
+        String expression = concatExpression(operandCount, spelling, layout);
+        String expected = spelling.translateEscapes().repeat(operandCount);
+
         for (boolean singlePass : new boolean[] {false, true}) {
             Formatter formatter = new Formatter(FormatterConfig.builder().lineLength(width).build(), singlePass);
             String output = formatter.format("class T { String s = " + expression + "; }");
@@ -341,20 +349,18 @@ class SurrogateCharLiteralReproducerTest {
         }
     }
 
-    static Stream<Arguments> concatControlCases() {
-        String spelling = "\\200\\200\\200";
-        String piece = "\"" + spelling + "\"";
-        String chain = String.join(CONCAT_SEPARATOR, Collections.nCopies(128, piece));
-        String value = spelling.translateEscapes();
-        String slashSpelling = "\\200\\\\";
-        return Stream.of(
-                Arguments.of(String.join(CONCAT_SEPARATOR, Collections.nCopies(127, piece)), 2200, value.repeat(127), false),
-                Arguments.of(chain, 2200, value.repeat(128), true),
-                Arguments.of("(" + chain + ")", 2200, value.repeat(128), false),
-                Arguments.of(String.join(CONCAT_SEPARATOR, Collections.nCopies(128, "\"" + slashSpelling + "\"")),
-                        900, slashSpelling.translateEscapes().repeat(128), false),
-                Arguments.of(piece + " /* retained */ + " + String.join(CONCAT_SEPARATOR, Collections.nCopies(127, piece)),
-                        2200, value.repeat(128), false));
+    private enum ConcatLayout {
+        PLAIN, PARENTHESIZED, COMMENT_AFTER_FIRST
+    }
+
+    private static String concatExpression(int operandCount, String spelling, ConcatLayout layout) {
+        String operand = "\"" + spelling + "\"";
+        String chain = String.join(CONCAT_SEPARATOR, Collections.nCopies(operandCount, operand));
+        return switch (layout) {
+            case PLAIN -> chain;
+            case PARENTHESIZED -> "(" + chain + ")";
+            case COMMENT_AFTER_FIRST -> operand + " /* retained */" + chain.substring(operand.length());
+        };
     }
 
     @ParameterizedTest(name = PARAMETER_CASE_NAME)

@@ -21,8 +21,8 @@ import io.princeofspace.model.JavaLanguageLevel;
 import io.princeofspace.model.WrapStyle;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.tabletest.junit.TableTest;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -582,8 +582,11 @@ class CommentBoundaryPreservationTest {
             """
     );
 
-    @ParameterizedTest
-    @CsvSource({"WIDE, true", "NARROW, true", "BALANCED, true", "WIDE, false", "NARROW, false", "BALANCED, false"})
+    @TableTest("""
+            Wrap style               | Closing parenthesis on new line
+            {WIDE, NARROW, BALANCED} | true
+            {WIDE, NARROW, BALANCED} | false
+            """)
     void commentsKeepTheirSourceBoundaries(WrapStyle style, boolean closingParenOnNewLine) {
         for (IndentStyle indent : IndentStyle.values()) {
             FormatterConfig config = FormatterConfig.builder()
@@ -756,8 +759,11 @@ class CommentBoundaryPreservationTest {
         return "";
     }
 
-    @ParameterizedTest
-    @CsvSource({"WIDE, true", "NARROW, true", "BALANCED, true", "WIDE, false", "NARROW, false", "BALANCED, false"})
+    @TableTest("""
+            Wrap style               | Closing parenthesis on new line
+            {WIDE, NARROW, BALANCED} | true
+            {WIDE, NARROW, BALANCED} | false
+            """)
     void wrappedAnnotationValuesKeepInlineComments(WrapStyle style, boolean closingParenOnNewLine) {
         FormatterConfig config = FormatterConfig.builder().indentSize(2).lineLength(40).wrapStyle(style)
                 .closingParenOnNewLine(closingParenOnNewLine).build();
@@ -862,8 +868,11 @@ class CommentBoundaryPreservationTest {
         }
     }
 
-    @ParameterizedTest
-    @CsvSource({"WIDE, true", "NARROW, true", "BALANCED, true", "WIDE, false", "NARROW, false", "BALANCED, false"})
+    @TableTest("""
+            Wrap style               | Closing parenthesis on new line
+            {WIDE, NARROW, BALANCED} | true
+            {WIDE, NARROW, BALANCED} | false
+            """)
     void commaSuffixCommentsStayWithTheirRows(WrapStyle style, boolean closingParenOnNewLine) {
         String input = """
                 class T {

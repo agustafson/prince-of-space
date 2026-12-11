@@ -5,9 +5,7 @@ import io.princeofspace.model.FormatResult;
 import io.princeofspace.model.FormatterConfig;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
-
-import java.util.stream.Stream;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -15,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class BenchDiagnosticsFailureTest {
 
     @ParameterizedTest
-    @MethodSource("failedSources")
+    @ValueSource(strings = {"class {", "class T {} // \\" + "uZZZZ", "class T {} // " + "\\u005C" + "\\\\" + "u000a"})
     void countsFailedPassesWithoutFinishingAFile(String source) {
         String property = "prince.bench.diagnostics";
         String previous = System.getProperty(property);
@@ -34,10 +32,5 @@ class BenchDiagnosticsFailureTest {
                 System.setProperty(property, previous);
             }
         }
-    }
-
-    static Stream<String> failedSources() {
-        return Stream.of("class {", "class T {} // \\" + "uZZZZ",
-                "class T {} // " + "\\u005C" + "\\\\" + "u000a");
     }
 }

@@ -8,6 +8,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.tabletest.junit.TableTest;
 
 import java.nio.file.Path;
 import java.util.stream.Stream;
@@ -70,8 +71,15 @@ class UnicodeEscapePreservationTest {
         return "public static String value() { " + body + " }";
     }
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("malformedSources")
+    @TableTest("""
+            Source                                    | Expected offset
+            class T {} // \\u                         | 14
+            class T {} /* \\uZZZZ */                  | 14
+            class T {} /** \\uu12 */                  | 15
+            class T { String value = "\\u００４１"; } | 26
+            class T {} \\u000g                        | 11
+            class T {} // \\u005C\\\\uZZZZ            | 21
+            """)
     void reportsMalformedUnicodeBeforeParsing(String source, int expectedOffset) {
         for (boolean singlePass : new boolean[] {true, false}) {
             FormatResult result = new Formatter(CONFIG, singlePass).formatResult(source);
@@ -79,12 +87,6 @@ class UnicodeEscapePreservationTest {
                     failure -> assertThat(failure.message())
                             .isEqualTo("Parse failed:\nInvalid Unicode escape at source offset " + expectedOffset));
         }
-    }
-
-    static Stream<Arguments> malformedSources() {
-        return Stream.of("class T {} // \\u", "class T {} /* \\uZZZZ */", "class T {} /** \\uu12 */",
-                "class T { String value = \"\\u００４１\"; }", "class T {} \\u000g", "class T {} // \\u005C\\\\uZZZZ")
-                .map(source -> Arguments.of(source, source.lastIndexOf("\\u")));
     }
 
     @Test
