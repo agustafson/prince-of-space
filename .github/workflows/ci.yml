@@ -37,8 +37,18 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
+      - name: Verify README coordinate sync preserves prose
+        if: matrix.java-version == 21
+        run: python3 scripts/test-readme-coordinate-sync.py
+
       - name: Build and test
         run: ./gradlew build --no-daemon
+
+      - name: Verify staged Maven coordinates
+        if: matrix.java-version == 21
+        run: |
+          ./gradlew publishAllPublicationsToStagingRepository --no-daemon
+          python3 scripts/verify-staged-publications.py build/staging-deploy
 
   legacy-comment-compatibility:
     name: Legacy comment compilers
